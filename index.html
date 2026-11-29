@@ -1261,7 +1261,9 @@ function generatorMaintenanceCard(g){
     const statusClass=due?'bad':(days!==null&&days<=30?'warn':'ok');
     const dateText=days===null?'':(days<0?Math.abs(days)+' days overdue':days===0?'Due today':'Due in '+days+' days');
     const hourText=hoursLeft===null?'':(hoursLeft<0?Math.abs(hoursLeft).toLocaleString()+' hours overdue':hoursLeft===0?'Due now':'Due in '+hoursLeft.toLocaleString()+' operating hours');
-    body='<div class="stat"><b>'+esc(status)+'</b><span>'+esc([dateText,hourText].filter(Boolean).join(' · ')||'Hour meter not recorded')+'</span></div>'+
+    const intervalText=[s.intervalMonths?s.intervalMonths+' months':null,s.intervalHours?s.intervalHours.toLocaleString()+' operating hours':null].filter(Boolean).join(' or ');
+    body='<div class="stat"><b class="pill '+(due?'bad':(days!==null&&days<=30?'warn':'ok'))+'">'+esc(status)+'</b><span>'+esc([dateText,hourText].filter(Boolean).join(' · ')||'Hour meter not recorded')+'</span></div>'+
+      '<div class="meta">'+esc(intervalText)+' · whichever comes first</div>'+
       '<dl class="kv">'+(s.nextDate?'<dt>Next service date</dt><dd>'+fmt(s.nextDate)+'</dd>':'')+(s.nextHours!=null?'<dt>Next service at</dt><dd>'+esc(s.nextHours)+' operating hours</dd>':'')+'</dl>';
   }
   let actions='';
@@ -1293,7 +1295,7 @@ function viewGenerator(id){
   const fuel=S.generatorFuelLogs.filter(x=>x.generatorId===g.id),services=S.generatorMaintenance.filter(x=>x.generatorId===g.id),faults=S.generatorFaults.filter(x=>x.generatorId===g.id);
   h+='<div class="hero" style="--c:'+(g.status==='operational'?'var(--ok)':'var(--warn)')+'"><div class="band"><span>'+esc(g.status.replaceAll('_',' '))+'</span><span>'+esc(g.code)+'</span></div><div class="body"><h1 style="font-size:24px">'+esc(g.name)+'</h1><div class="id">'+esc([g.manufacturer,g.model].filter(Boolean).join(' ')||'Model not recorded')+'</div><dl class="kv">'+[
     ['Serial number',g.serial],['Responsible department','Biomedical Engineering'],['Installation location',g.location],['Fuel',g.fuelType],['Standby rating',g.standbyKva!==''?g.standbyKva+' kVA / '+(g.standbyKw===''?'—':g.standbyKw+' kW'):'Not recorded'],['Prime rating',g.primeKva!==''?g.primeKva+' kVA / '+(g.primeKw===''?'—':g.primeKw+' kW'):'Not recorded'],['Voltage',g.voltage],['Phase',g.phases],['Frequency',g.frequency!==''?g.frequency+' Hz':''],['Power factor',g.powerFactor],['Speed',g.rpm!==''?g.rpm+' RPM':''],['Engine', [g.engineManufacturer,g.engineModel].filter(Boolean).join(' ')],['Alternator', [g.alternatorManufacturer,g.alternatorModel].filter(Boolean).join(' ')],['Controller',g.controllerModel],['Hour meter',g.hours!==''?g.hours+' h':'Not recorded'],['Fuel tank',g.tank!==''?g.tank+' L':'Not recorded']
-  ].filter(x=>x[1]!==''&&x[1]!=null).map(x=>'<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>').join('')+'</dl>'+(g.notes?'<p class="small muted">'+esc(g.notes)+'</p>':'')+'</div></div>';
+  ].filter(x=>x[1]!==''&&x[1]!=null).map(x=>'<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>').join('')+'</dl>'+'</div></div>';
   if(g.assetId)h+='<div class="actions"><button class="btn" data-act="assetLabel" data-id="'+esc(g.assetId)+'">View / print generator QR label</button></div>';
   h+=generatorMaintenanceCard(g);
   if(canManageHospital())h+='<div class="actions"><button class="btn primary" data-act="fuelLog" data-id="'+g.id+'">Record refuelling</button><button class="btn" data-act="generatorFault" data-id="'+g.id+'">Report breakdown</button></div>';
