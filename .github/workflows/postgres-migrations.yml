@@ -149,18 +149,15 @@ jobs:
               raise exception 'Generator responsibility can be moved away from Biomedical Engineering';
             end if;
 
-            declare
-              v_transfer_blocked boolean := false;
+            v_transfer_blocked := false;
             begin
-              begin
-                update public.assets set department_id = v_other_department where id = v_asset;
-              exception when raise_exception then
-                v_transfer_blocked := true;
-              end;
-              if not v_transfer_blocked then
-                raise exception 'Generic asset transfer moved a generator out of Biomedical Engineering';
-              end if;
+              update public.assets set department_id = v_other_department where id = v_asset;
+            exception when raise_exception then
+              v_transfer_blocked := true;
             end;
+            if not v_transfer_blocked then
+              raise exception 'Generic asset transfer moved a generator out of Biomedical Engineering';
+            end if;
 
             select asset_code, model, operational_status
               into v_asset_code, v_asset_model, v_asset_status
