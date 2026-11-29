@@ -1,4 +1,4 @@
-const V = 'eq-v15';
+const V = 'eq-v16';
 const SHELL = ['./', './index.html', './generators.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
