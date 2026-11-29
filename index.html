@@ -1284,8 +1284,10 @@ function generatorMaintenanceBaselineForm(g){
     async fd=>{const hours=numOrNull(fd.hours),currentHours=numOrNull(fd.currentHours);if(hours==null||hours<0||currentHours==null||currentHours<hours){toast('Check the hour-meter readings');return;}
       const baseDate=new Date(fd.date+'T12:00:00');if(s.intervalMonths)baseDate.setMonth(baseDate.getMonth()+s.intervalMonths);const nextDate=s.intervalMonths?baseDate.getFullYear()+'-'+String(baseDate.getMonth()+1).padStart(2,'0')+'-'+String(baseDate.getDate()).padStart(2,'0'):null;
       const nextHours=s.intervalHours?hours+s.intervalHours:null;
-      const q=sb.from('generator_service_schedules').update({last_completed_date:fd.date,last_completed_hours:hours,next_due_date:nextDate,next_due_hours:nextHours,updated_at:new Date().toISOString()}).eq('id',s.id);
-      if(await run(q,'Maintenance baseline saved')){await sb.from('generators').update({hour_meter_reading:currentHours,hour_meter_recorded_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',g.id);await loadAll();render();closeSheet();}
+      const meterUpdate=await sb.from('generators').update({hour_meter_reading:currentHours,hour_meter_recorded_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',g.id);
+      if(meterUpdate.error){toast(meterUpdate.error.message);return;}
+      const q=sb.from('generator_service_schedules').update({last_completed_date:fd.date,last_completed_hours:hours,next_due_date:nextDate,next_due_hours:nextHours,last_notified_at:null,updated_at:new Date().toISOString()}).eq('id',s.id);
+      if(await run(q,'Maintenance baseline saved'))closeSheet();
     });
 }
 function viewGenerator(id){
