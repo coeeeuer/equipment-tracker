@@ -88,7 +88,7 @@ jobs:
               raise exception 'Required QR/transfer RPC is missing';
             end if;
             select count(*) into v_count from public.departments;
-            if v_count <> 8 then raise exception 'Expected 8 departments, found %', v_count; end if;
+            if v_count <> 9 then raise exception 'Expected 9 departments including Biomedical Engineering, found %', v_count; end if;
             select id into v_hospital from public.hospitals where slug = 'central-hospital';
             select id into v_department from public.departments
               where hospital_id = v_hospital and name = 'Maternity Ward';
@@ -117,16 +117,27 @@ jobs:
             v_asset_model text;
             v_asset_status text;
             v_count integer;
+            v_department uuid;
           begin
             select id into v_hospital from public.hospitals where slug = 'central-hospital';
             insert into public.generators (asset_code, name, manufacturer, model, operational_status)
               values ('CI-GEN-001', 'CI generator', 'FG Wilson', 'P150-5', 'operational')
               returning id into v_generator;
 
-            select hospital_id, asset_id into v_hospital, v_asset
+            select hospital_id, asset_id, responsible_department_id into v_hospital, v_asset, v_department
               from public.generators where id = v_generator;
-            if v_hospital is null or v_asset is null then
-              raise exception 'New generator did not receive a hospital and canonical asset link';
+            if v_hospital is null or v_asset is null or v_department is null then
+              raise exception 'New generator did not receive a hospital, responsible department and canonical asset link';
+            end if;
+            if not exists (
+              select 1 from public.departments d
+              where d.id = v_department and d.hospital_id = v_hospital
+                and d.name = 'Biomedical Engineering'
+            ) or not exists (
+              select 1 from public.assets a
+              where a.id = v_asset and a.department_id = v_department
+            ) then
+              raise exception 'Generator or QR asset was not assigned to Biomedical Engineering';
             end if;
 
             select asset_code, model, operational_status
@@ -179,6 +190,8 @@ jobs:
                 and g.hospital_id is not null
                 and a.asset_code = 'GEN-CI-GEN-RLS-001'
                 and a.operational_status = 'in_service'
+                and a.department_id = g.responsible_department_id
+                and exists (select 1 from public.departments d where d.id = g.responsible_department_id and d.name = 'Biomedical Engineering')
             ) then
               raise exception 'Biomedical RLS session could not register and synchronise a generator';
             end if;
