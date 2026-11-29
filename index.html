@@ -657,7 +657,7 @@ function devRow(d,extra){
 function viewToday(){
   const act=S.devices.filter(d=>!d.retired);
   if(!S.devices.length){
-    return '<h1>Today</h1><p class="sub">'+fmt(today())+'</p><div class="empty"><b style="color:var(--ink)">No devices yet.</b><br>Add the first device on your ward, then print its QR label so staff can scan it to report faults.<div class="btnrow"><button class="btn primary" data-act="addDevice">Add a device</button><a class="btn" href="./generators.html">Generators</a></div></div>';
+    return '<h1>Today</h1><p class="sub">'+fmt(today())+'</p><div class="empty"><b style="color:var(--ink)">No medical equipment registered yet.</b><br>Add the first medical equipment item here. Generators are registered and managed separately under Generators.<div class="btnrow"><button class="btn primary" data-act="addDevice">Add a device</button><a class="btn" href="./generators.html">Generators</a></div></div>';
   }
   const down=act.filter(d=>openFault(d)),due=act.filter(d=>!openFault(d)&&dueIn(d)!==null&&dueIn(d)<0),ok=act.length-down.length-due.length;
   const up=uptime30();
