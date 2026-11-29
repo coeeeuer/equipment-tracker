@@ -106,7 +106,7 @@ jobs:
             v_result := public.report_asset_fault(v_asset, 'Duplicate CI fault', 'Normal', null);
             if v_result <> 'duplicate' then raise exception 'Duplicate guard returned %', v_result; end if;
           end $$;
-          do $
+          do $$
           declare
             v_hospital uuid;
             v_generator uuid;
@@ -153,8 +153,8 @@ jobs:
             if v_count <> 1 then
               raise exception 'Generator synchronization created duplicate canonical assets';
             end if;
-          end $;
-          do $
+          end $$;
+          do $$
           begin
             if not has_function_privilege('anon', 'public.get_asset_public(uuid)', 'EXECUTE')
               or not has_function_privilege('anon', 'public.report_asset_fault(uuid,text,text,text)', 'EXECUTE') then
