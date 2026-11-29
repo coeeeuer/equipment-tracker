@@ -1279,7 +1279,7 @@ function generatorMaintenanceBaselineForm(g){
   sheet('Set maintenance baseline · '+g.name,
     '<div class="two">'+field('Last service date','date',{type:'date',required:true})+field('Hour-meter reading at last service','hours',{type:'number',required:true})+'</div>',
     async fd=>{const hours=numOrNull(fd.hours);if(hours==null||hours<0){toast('Enter the hour-meter reading');return;}
-      const nextDate=s.intervalMonths?new Date(new Date(fd.date+'T00:00:00').setMonth(new Date(fd.date+'T00:00:00').getMonth()+s.intervalMonths)).toISOString().slice(0,10):null;
+      const baseDate=new Date(fd.date+'T12:00:00');if(s.intervalMonths)baseDate.setMonth(baseDate.getMonth()+s.intervalMonths);const nextDate=s.intervalMonths?baseDate.getFullYear()+'-'+String(baseDate.getMonth()+1).padStart(2,'0')+'-'+String(baseDate.getDate()).padStart(2,'0'):null;
       const nextHours=s.intervalHours?hours+s.intervalHours:null;
       const q=sb.from('generator_service_schedules').update({last_completed_date:fd.date,last_completed_hours:hours,next_due_date:nextDate,next_due_hours:nextHours,updated_at:new Date().toISOString()}).eq('id',s.id);
       if(await run(q,'Maintenance baseline saved'))closeSheet();
@@ -1296,11 +1296,11 @@ function viewGenerator(id){
   ].filter(x=>x[1]!==''&&x[1]!=null).map(x=>'<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>').join('')+'</dl>'+(g.notes?'<p class="small muted">'+esc(g.notes)+'</p>':'')+'</div></div>';
   if(g.assetId)h+='<div class="actions"><button class="btn" data-act="assetLabel" data-id="'+esc(g.assetId)+'">View / print generator QR label</button></div>';
   h+=generatorMaintenanceCard(g);
-  if(canManageHospital())h+='<div class="actions"><button class="btn primary" data-act="fuelLog" data-id="'+g.id+'">Record refuelling</button><button class="btn" data-act="generatorService" data-id="'+g.id+'">Log service</button><button class="btn" data-act="generatorFault" data-id="'+g.id+'">Report breakdown</button></div>';
+  if(canManageHospital())h+='<div class="actions"><button class="btn primary" data-act="fuelLog" data-id="'+g.id+'">Record refuelling</button><button class="btn" data-act="generatorFault" data-id="'+g.id+'">Report breakdown</button></div>';
   h+='<div class="sec"><h2>Refuelling history <small>'+fuel.length+' entries</small></h2>';
   h+=fuel.length?'<div class="list">'+fuel.map(x=>'<div class="tag"><div class="n">'+fmt(x.date.slice(0,10))+' · '+esc(x.litres)+' L</div><div class="m">'+(x.cost!==''?'₦'+Number(x.cost).toLocaleString('en-NG')+' · ':'')+(x.hours!==''?esc(x.hours)+' hour-meter hours':'Hour meter not recorded')+'</div>'+(x.source?'<div class="d">'+esc(x.source)+'</div>':'')+'</div>').join('')+'</div>':'<div class="empty">No refuelling records yet.</div>';
   h+='</div><div class="sec"><h2>Service history <small>'+services.length+' entries</small></h2>';
-  h+=services.length?'<div class="list">'+services.map(x=>'<div class="tag" style="--c:var(--brand)"><div class="n">'+fmt(x.date)+' · '+esc(x.type)+'</div><div class="d">'+esc(x.work)+'</div><div class="m">'+(x.hours!==''?esc(x.hours)+' hour-meter hours · ':'')+(x.by?'By '+esc(x.by):'')+'</div>'+(x.nextDate||x.nextHours!==''?'<div class="m">Next due: '+(x.nextDate?fmt(x.nextDate):'')+(x.nextHours!==''?' · '+esc(x.nextHours)+' hours':'')+'</div>':'')+'</div>').join('')+'</div>':'<div class="empty">No generator service records yet.</div>';
+  h+=services.length?'<div class="list">'+services.map(x=>'<div class="tag" style="--c:var(--brand)"><div class="n">'+fmt(x.date)+' · '+esc(x.type)+'</div><div class="m">'+(x.hours!==''?esc(x.hours)+' hour-meter hours · ':'')+(x.by?'By '+esc(x.by):'')+'</div>'+'</div>').join('')+'</div>':'<div class="empty">No generator service records yet.</div>';
   h+='</div><div class="sec"><h2>Breakdown history <small>'+faults.length+' records</small></h2>';
   h+=faults.length?'<div class="list">'+faults.map(x=>'<div class="tag" style="--c:'+(x.status==='Resolved'?'var(--ok)':'var(--bad)')+'"><div class="t"><div class="n">'+fmt(x.date.slice(0,10))+'</div><span class="pill '+(x.status==='Resolved'?'ok':'bad')+'">'+esc(x.status)+'</span></div><div class="d">'+esc(x.description)+'</div>'+(x.action?'<div class="m">Action: '+esc(x.action)+'</div>':'')+(canManageHospital()&&x.status!=='Resolved'?'<div class="btnrow"><button class="btn" data-act="updateGeneratorFault" data-id="'+x.id+'">Update breakdown</button></div>':'')+'</div>').join('')+'</div>':'<div class="empty">No breakdowns recorded.</div>';
   return h+'</div>';
