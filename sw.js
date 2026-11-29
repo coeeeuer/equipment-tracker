@@ -1,5 +1,5 @@
-const V = 'eq-v8';
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const V = 'eq-v9';
+const SHELL = ['./', './index.html', './generators.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -9,7 +9,7 @@ self.addEventListener('install', event => {
   );
 });
 
-// Activate a waiting update only after the user selects "Update now".
+// New app releases activate automatically so installed hospital phones receive fixes.
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
