@@ -11,7 +11,7 @@ This checklist distinguishes repository delivery from actual database installati
 
 ## Latest verified live status
 
-Last checked: 2026-11-28.
+Last checked: 2026-11-29.
 
 - Project health: `ACTIVE_HEALTHY`
 - Supabase migration history contains only `20261126195147_archive_pre_reset_equipment_tracker_test_data`.
@@ -39,6 +39,7 @@ Last checked: 2026-11-28.
 | 010 Asset work-order history | Fault/repair/PM/calibration records | Not installed |
 | 011 Capacity/search indexes | Trigram and composite indexes | Not installed |
 | 012 Public asset QR reporting | Canonical QR lookups, public fault reporting and legacy department-ID validation | Not installed |
+| 013 Generator asset synchronisation | Automatically assign Central Hospital ID and create/update the canonical asset for every generator | Not installed |
 
 ## How installation will be confirmed
 
