@@ -220,7 +220,7 @@ let toastTimer;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800);}
 
 /* ---------- state ---------- */
-let S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[]};
+let S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsError:''};
 let session=null,loaded=false,loading=false,lastSig='',dataChanged=false;
 let appRole=null,modulesReady=false,modulesError='';
 let assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};
@@ -283,7 +283,20 @@ async function loadAll(){
     S.generatorFaults=gf.error?[]:(gf.data||[]).map(x=>({id:x.id,generatorId:x.generator_id,date:x.reported_at,description:x.description,priority:x.priority,status:x.status,reportedBy:x.reported_by||'',resolvedAt:x.resolved_at||'',action:x.action_taken||'',repairedBy:x.repaired_by||'',cost:x.cost_ngn??''}));
     S.generatorSchedules=gs.error?[]:(gs.data||[]).map(x=>({id:x.id,generatorId:x.generator_id,task:x.task_name,intervalHours:x.interval_hours??null,intervalMonths:x.interval_months??null,lastDate:x.last_completed_date||'',lastHours:x.last_completed_hours??null,nextDate:x.next_due_date||'',nextHours:x.next_due_hours??null}));
     appRole=role.error?null:(role.data&&role.data.role)||null;
-    const sig=JSON.stringify([S.devices,S.faults,S.services,S.audits,S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,S.generatorSchedules,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
+    try{
+      const wo=await sb.from('asset_work_orders').select('id,asset_id,priority,status,description,reporter_name,reported_at').eq('work_order_type','fault').in('status',['open','in_progress','awaiting_parts']).order('reported_at',{ascending:false}).limit(100);
+      if(wo.error)throw wo.error;
+      const ids=[...new Set((wo.data||[]).map(x=>x.asset_id))],am={},dm={};
+      if(ids.length){
+        const [as,dp]=await Promise.all([sb.from('assets').select('id,asset_code,name,critical,department_id').in('id',ids),sb.from('departments').select('id,name')]);
+        if(as.error)throw as.error;
+        (as.data||[]).forEach(x=>{am[x.id]=x;});
+        (dp.data||[]).forEach(x=>{dm[x.id]=x.name;});
+      }
+      S.assetFaults=(wo.data||[]).map(x=>{const a=am[x.asset_id]||{};return {id:x.id,assetId:x.asset_id,code:a.asset_code||'',name:a.name||'Asset',critical:!!a.critical,department:dm[a.department_id]||'',priority:x.priority,status:x.status,desc:x.description,reporter:x.reporter_name||'',reportedAt:x.reported_at};});
+      S.assetFaultsError='';
+    }catch(e){S.assetFaults=[];S.assetFaultsError='Faults on registered assets could not be loaded.';}
+    const sig=JSON.stringify([S.devices,S.faults,S.services,S.audits,S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,S.generatorSchedules,S.assetFaults,S.assetFaultsError,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
     loaded=true;
     return true;
   }catch(e){toast('Could not reach the server. Check your connection.');return false;}
@@ -654,10 +667,47 @@ function devRow(d,extra){
   return '<a class="tag" style="--c:'+s.c+'" href="#/d/'+esc(d.id)+'"><div class="t"><div><div class="n">'+esc(d.name)+(d.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(d.id)+' · '+esc(d.ward)+'</div></div><span class="pill '+(s.k==='down'?'bad':s.k==='due'?'warn':s.k==='ok'?'ok':'off')+'">'+s.label+'</span></div>'+line+(extra||'')+'</a>';
 }
 
+function generatorScheduleState(g){
+  const s=S.generatorSchedules.find(x=>x.generatorId===g.id);
+  if(!s)return {kind:'none',text:'No maintenance schedule set up'};
+  if(!s.nextDate&&s.nextHours==null)return {kind:'baseline',text:'Last service not recorded yet. Set the baseline.'};
+  const todayDate=new Date(today()+'T00:00:00');
+  const days=s.nextDate?Math.ceil((new Date(s.nextDate+'T00:00:00')-todayDate)/86400000):null;
+  const hoursLeft=s.nextHours!=null&&g.hours!==''?Number(s.nextHours)-Number(g.hours):null;
+  const due=(days!==null&&days<=0)||(hoursLeft!==null&&hoursLeft<=0);
+  const soon=!due&&days!==null&&days<=30;
+  const parts=[];
+  if(days!==null)parts.push(days<0?Math.abs(days)+' days overdue':days===0?'due today':'due in '+days+' days');
+  if(hoursLeft!==null)parts.push(hoursLeft<=0?'hour limit reached':hoursLeft.toLocaleString()+' hours left');
+  return {kind:due?'due':(soon?'soon':'ok'),text:parts.join(' · ')||'Hour meter not recorded'};
+}
+function hospitalTodayHtml(){
+  let h='';
+  if(S.assetFaultsError)h+='<div class="fault"><b>Some faults may be missing.</b><p>'+esc(S.assetFaultsError)+' Tap Refresh, or check the connection.</p></div>';
+  const rank=f=>(f.critical?0:2)+((f.priority==='urgent'||f.priority==='high')?0:1);
+  const af=S.assetFaults.slice().sort((a,b)=>rank(a)-rank(b)||String(a.reportedAt).localeCompare(String(b.reportedAt)));
+  h+='<div class="sec"><h2>Open asset faults <small>'+af.length+'</small></h2>';
+  h+=af.length?'<div class="list">'+af.map(f=>{
+    const days=Math.max(0,dayNum(today())-dayNum(String(f.reportedAt).slice(0,10)));
+    const urgent=f.priority==='urgent'||f.priority==='high';
+    return '<a class="tag" style="--c:var(--bad)" href="#/asset/'+esc(f.assetId)+'"><div class="t"><div><div class="n">'+esc(f.name)+(f.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(f.code)+(f.department?' · '+esc(f.department):'')+'</div></div>'+(urgent?'<span class="pill bad">Urgent</span>':'<span class="pill">'+esc(f.status.replace('_',' '))+'</span>')+'</div><div class="d">'+esc(f.desc)+'</div><div class="m">Reported '+fmt(String(f.reportedAt).slice(0,10))+' · open '+days+' day'+(days===1?'':'s')+(f.reporter?' · '+esc(f.reporter):'')+'</div></a>';
+  }).join('')+'</div>':'<div class="empty">No open faults on registered assets.</div>';
+  h+='</div>';
+  if(S.generators.length){
+    h+='<div class="sec"><h2>Generators <small>'+S.generators.length+'</small></h2><div class="list">'+S.generators.map(g=>{
+      const faults=S.generatorFaults.filter(f=>f.generatorId===g.id&&!f.resolvedAt&&f.status!=='Resolved');
+      const st=generatorScheduleState(g);
+      const cls=st.kind==='due'?'bad':(st.kind==='soon'||st.kind==='baseline'||st.kind==='none'?'warn':'ok');
+      const label=st.kind==='due'?'Maintenance due':(st.kind==='soon'?'Due soon':(st.kind==='ok'?'On schedule':'Setup needed'));
+      return '<a class="tag" style="--c:var(--'+(faults.length||st.kind==='due'?'bad':(cls==='warn'?'warn':'ok'))+')" href="#/generator/'+esc(g.id)+'"><div class="t"><div><div class="n">'+esc(g.name)+'</div><div class="m">GEN-'+esc(g.code)+'</div></div><span class="pill '+cls+'">'+label+'</span></div>'+(faults.length?'<div class="d"><span class="pill bad">'+faults.length+' open fault'+(faults.length===1?'':'s')+'</span> '+esc(faults[0].description)+'</div>':'')+'<div class="m">'+esc(st.text)+'</div></a>';
+    }).join('')+'</div></div>';
+  }
+  return h;
+}
 function viewToday(){
   const act=S.devices.filter(d=>!d.retired);
   if(!S.devices.length){
-    return '<h1>Today</h1><p class="sub">'+fmt(today())+'</p><div class="empty"><b style="color:var(--ink)">No medical equipment registered yet.</b><br>Add the first medical equipment item here. Generators are registered and managed separately under Generators.<div class="btnrow"><button class="btn primary" data-act="addDevice">Add a device</button><a class="btn" href="./generators.html">Generators</a></div></div>';
+    return '<div class="top"><h1>Today</h1><button class="btn" data-act="refresh" aria-label="Refresh data">Refresh</button></div><p class="sub">'+fmt(today())+'</p><div class="actions"><a class="btn primary" href="#/assets">Asset register</a><a class="btn" href="./generators.html">Generator management</a></div>'+hospitalTodayHtml();
   }
   const down=act.filter(d=>openFault(d)),due=act.filter(d=>!openFault(d)&&dueIn(d)!==null&&dueIn(d)<0),ok=act.length-down.length-due.length;
   const up=uptime30();
@@ -669,6 +719,7 @@ function viewToday(){
   let h='<div class="top"><h1>Today</h1><button class="btn" data-act="refresh" aria-label="Refresh data">Refresh</button></div><p class="sub">'+fmt(today())+(up!==null?' · '+up+'% equipment uptime, last 30 days':'')+'</p>';
   h+='<div class="strip"><a href="#/devices?f=down" style="--c:var(--bad)"><b>'+down.length+'</b><span>Down</span></a><a href="#/devices?f=due" style="--c:var(--warn)"><b>'+due.length+'</b><span>Service overdue</span></a><a href="#/devices?f=ok" style="--c:var(--ok)"><b>'+ok+'</b><span>Working</span></a></div>';
   h+='<div class="actions"><button class="btn primary" data-act="pickReport">Report a fault</button><a class="btn" href="./generators.html">Generator management</a></div>';
+  h+=hospitalTodayHtml();
   h+='<div class="sec"><h2>Open faults <small>'+faults.length+'</small></h2>';
   h+=faults.length?'<div class="list">'+faults.map(f=>{const d=dev(f.deviceId);return '<a class="tag" style="--c:var(--bad)" href="#/d/'+esc(d.id)+'"><div class="t"><div><div class="n">'+esc(d.name)+(d.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(d.id)+' · '+esc(d.ward)+'</div></div>'+(f.priority==='Urgent'?'<span class="pill bad">Urgent</span>':'<span class="pill">'+esc(f.stage)+'</span>')+'</div><div class="d">'+esc(f.desc)+'</div><div class="m">Down '+daysOpen(f)+' day'+(daysOpen(f)===1?'':'s')+' · '+esc(f.stage)+(f.reporter?' · from '+esc(f.reporter):'')+'</div></a>';}).join('')+'</div>':'<div class="empty">No open faults. Everything reported has been fixed.</div>';
   h+='</div>';
@@ -1439,7 +1490,7 @@ window.addEventListener('hashchange',()=>{closeSheet();render();window.scrollTo(
 sb.auth.onAuthStateChange(async (ev,s)=>{
   const was=!!session;session=s;
   if(session&&!was){assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};await loadAll();render();}
-  else if(!session&&was){S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[]};assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};appRole=null;modulesReady=false;loaded=false;render();}
+  else if(!session&&was){S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsError:''};assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};appRole=null;modulesReady=false;loaded=false;render();}
 });
 /* ---------- safe app updates ---------- */
 let updateRegistration=null,updateRefreshRequested=false,updateCheckTimer=null;
