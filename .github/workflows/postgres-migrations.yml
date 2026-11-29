@@ -154,7 +154,35 @@ jobs:
               raise exception 'Generator synchronization created duplicate canonical assets';
             end if;
           end $$;
-          do $$
+          begin;
+          insert into auth.users (id, email)
+            values ('00000000-0000-4000-8000-000000000013', 'ci-biomedical@example.test');
+          insert into public.app_user_roles (user_id, role)
+            values ('00000000-0000-4000-8000-000000000013', 'biomedical')
+            on conflict (user_id) do update set role = excluded.role;
+          set local role authenticated;
+          set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000013';
+          insert into public.generators (asset_code, name, manufacturer, model, operational_status)
+            values ('CI-GEN-RLS-001', 'CI biomedical generator', 'FG Wilson', 'P88-3', 'unknown');
+          update public.generators
+            set operational_status = 'operational'
+            where asset_code = 'CI-GEN-RLS-001';
+          reset role;
+          do $
+          begin
+            if not exists (
+              select 1 from public.generators g
+              join public.assets a on a.id = g.asset_id and a.hospital_id = g.hospital_id
+              where g.asset_code = 'CI-GEN-RLS-001'
+                and g.hospital_id is not null
+                and a.asset_code = 'GEN-CI-GEN-RLS-001'
+                and a.operational_status = 'in_service'
+            ) then
+              raise exception 'Biomedical RLS session could not register and synchronise a generator';
+            end if;
+          end $;
+          rollback;
+          do $
           begin
             if not has_function_privilege('anon', 'public.get_asset_public(uuid)', 'EXECUTE')
               or not has_function_privilege('anon', 'public.report_asset_fault(uuid,text,text,text)', 'EXECUTE') then
