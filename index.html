@@ -1279,12 +1279,13 @@ function generatorMaintenanceBaselineForm(g){
   const s=S.generatorSchedules.find(x=>x.generatorId===g.id);
   if(!s){toast('Maintenance schedule unavailable');return;}
   sheet('Set maintenance baseline · '+g.name,
-    '<div class="two">'+field('Last service date','date',{type:'date',required:true})+field('Hour-meter reading at last service','hours',{type:'number',required:true})+'</div>',
-    async fd=>{const hours=numOrNull(fd.hours);if(hours==null||hours<0){toast('Enter the hour-meter reading');return;}
+    '<div class="two">'+field('Last service date','date',{type:'date',required:true})+field('Hour-meter at last service','hours',{type:'number',required:true})+'</div>'+
+    field('Current hour-meter reading','currentHours',{type:'number',required:true}),
+    async fd=>{const hours=numOrNull(fd.hours),currentHours=numOrNull(fd.currentHours);if(hours==null||hours<0||currentHours==null||currentHours<hours){toast('Check the hour-meter readings');return;}
       const baseDate=new Date(fd.date+'T12:00:00');if(s.intervalMonths)baseDate.setMonth(baseDate.getMonth()+s.intervalMonths);const nextDate=s.intervalMonths?baseDate.getFullYear()+'-'+String(baseDate.getMonth()+1).padStart(2,'0')+'-'+String(baseDate.getDate()).padStart(2,'0'):null;
       const nextHours=s.intervalHours?hours+s.intervalHours:null;
       const q=sb.from('generator_service_schedules').update({last_completed_date:fd.date,last_completed_hours:hours,next_due_date:nextDate,next_due_hours:nextHours,updated_at:new Date().toISOString()}).eq('id',s.id);
-      if(await run(q,'Maintenance baseline saved'))closeSheet();
+      if(await run(q,'Maintenance baseline saved')){await sb.from('generators').update({hour_meter_reading:currentHours,hour_meter_recorded_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',g.id);await loadAll();render();closeSheet();}
     });
 }
 function viewGenerator(id){
