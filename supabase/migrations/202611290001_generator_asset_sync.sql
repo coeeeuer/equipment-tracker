@@ -142,4 +142,7 @@ on public.generators
 for each row
 execute function public.sync_generator_canonical_asset();
 
+-- Trigger-only function; it is not a public RPC endpoint.
+revoke all on function public.sync_generator_canonical_asset() from public, anon, authenticated;
+
 commit;
