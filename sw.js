@@ -1,4 +1,4 @@
-const V = 'eq-v17';
+const V = 'eq-v18';
 const SHELL = ['./', './index.html', './generators.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -32,7 +32,7 @@ self.addEventListener('fetch', event => {
 
   // Generator management is a separate page: fetch that exact page rather than
   // falling back to the equipment dashboard during navigation.
-  if (url.origin === self.location.origin && url.pathname.endsWith('/equipment-tracker/generators.html')) {
+  if (url.origin === self.location.origin && url.pathname.endsWith('/generators.html')) {
     event.respondWith(
       fetch(request)
         .then(response => {
