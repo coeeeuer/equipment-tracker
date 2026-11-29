@@ -106,7 +106,55 @@ jobs:
             v_result := public.report_asset_fault(v_asset, 'Duplicate CI fault', 'Normal', null);
             if v_result <> 'duplicate' then raise exception 'Duplicate guard returned %', v_result; end if;
           end $$;
-          do $$
+          do $
+          declare
+            v_hospital uuid;
+            v_generator uuid;
+            v_asset uuid;
+            v_asset_code text;
+            v_asset_model text;
+            v_asset_status text;
+            v_count integer;
+          begin
+            select id into v_hospital from public.hospitals where slug = 'central-hospital';
+            insert into public.generators (asset_code, name, manufacturer, model, operational_status)
+              values ('CI-GEN-001', 'CI generator', 'FG Wilson', 'P150-5', 'operational')
+              returning id into v_generator;
+
+            select hospital_id, asset_id into v_hospital, v_asset
+              from public.generators where id = v_generator;
+            if v_hospital is null or v_asset is null then
+              raise exception 'New generator did not receive a hospital and canonical asset link';
+            end if;
+
+            select asset_code, model, operational_status
+              into v_asset_code, v_asset_model, v_asset_status
+              from public.assets where id = v_asset;
+            if v_asset_code <> 'GEN-CI-GEN-001'
+              or v_asset_model <> 'P150-5'
+              or v_asset_status <> 'in_service' then
+              raise exception 'New generator canonical asset fields are incorrect';
+            end if;
+
+            update public.generators
+              set model = 'P150-5-UPDATED', operational_status = 'under_maintenance'
+              where id = v_generator;
+
+            select model, operational_status
+              into v_asset_model, v_asset_status
+              from public.assets where id = v_asset;
+            if v_asset_model <> 'P150-5-UPDATED' or v_asset_status <> 'under_maintenance' then
+              raise exception 'Generator edits did not synchronize to the canonical asset';
+            end if;
+
+            select count(*) into v_count
+              from public.assets
+              where hospital_id = v_hospital and asset_code = 'GEN-CI-GEN-001';
+            if v_count <> 1 then
+              raise exception 'Generator synchronization created duplicate canonical assets';
+            end if;
+          end $;
+          do $
           begin
             if not has_function_privilege('anon', 'public.get_asset_public(uuid)', 'EXECUTE')
               or not has_function_privilege('anon', 'public.report_asset_fault(uuid,text,text,text)', 'EXECUTE') then
