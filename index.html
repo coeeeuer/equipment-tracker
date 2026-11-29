@@ -653,7 +653,7 @@ function devRow(d,extra){
 function viewToday(){
   const act=S.devices.filter(d=>!d.retired);
   if(!S.devices.length){
-    return '<h1>Today</h1><p class="sub">'+fmt(today())+'</p><div class="empty"><b style="color:var(--ink)">No devices yet.</b><br>Add the first device on your ward, then print its QR label so staff can scan it to report faults.<div class="btnrow"><button class="btn primary" data-act="addDevice">Add a device</button></div></div>';
+    return '<h1>Today</h1><p class="sub">'+fmt(today())+'</p><div class="empty"><b style="color:var(--ink)">No devices yet.</b><br>Add the first device on your ward, then print its QR label so staff can scan it to report faults.<div class="btnrow"><button class="btn primary" data-act="addDevice">Add a device</button><a class="btn" href="#/generators">Generators</a></div></div>';
   }
   const down=act.filter(d=>openFault(d)),due=act.filter(d=>!openFault(d)&&dueIn(d)!==null&&dueIn(d)<0),ok=act.length-down.length-due.length;
   const up=uptime30();
@@ -664,7 +664,7 @@ function viewToday(){
   const rep=act.map(d=>({d,n:S.faults.filter(f=>f.deviceId===d.id&&dayNum(f.reportedAt)>=cutoff).length})).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,5);
   let h='<div class="top"><h1>Today</h1><button class="btn" data-act="refresh" aria-label="Refresh data">Refresh</button></div><p class="sub">'+fmt(today())+(up!==null?' · '+up+'% equipment uptime, last 30 days':'')+'</p>';
   h+='<div class="strip"><a href="#/devices?f=down" style="--c:var(--bad)"><b>'+down.length+'</b><span>Down</span></a><a href="#/devices?f=due" style="--c:var(--warn)"><b>'+due.length+'</b><span>Service overdue</span></a><a href="#/devices?f=ok" style="--c:var(--ok)"><b>'+ok+'</b><span>Working</span></a></div>';
-  h+='<div class="actions"><button class="btn primary wide" data-act="pickReport">Report a fault</button></div>';
+  h+='<div class="actions"><button class="btn primary" data-act="pickReport">Report a fault</button><a class="btn" href="#/generators">Generator management</a></div>';
   h+='<div class="sec"><h2>Open faults <small>'+faults.length+'</small></h2>';
   h+=faults.length?'<div class="list">'+faults.map(f=>{const d=dev(f.deviceId);return '<a class="tag" style="--c:var(--bad)" href="#/d/'+esc(d.id)+'"><div class="t"><div><div class="n">'+esc(d.name)+(d.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(d.id)+' · '+esc(d.ward)+'</div></div>'+(f.priority==='Urgent'?'<span class="pill bad">Urgent</span>':'<span class="pill">'+esc(f.stage)+'</span>')+'</div><div class="d">'+esc(f.desc)+'</div><div class="m">Down '+daysOpen(f)+' day'+(daysOpen(f)===1?'':'s')+' · '+esc(f.stage)+(f.reporter?' · from '+esc(f.reporter):'')+'</div></a>';}).join('')+'</div>':'<div class="empty">No open faults. Everything reported has been fixed.</div>';
   h+='</div>';
