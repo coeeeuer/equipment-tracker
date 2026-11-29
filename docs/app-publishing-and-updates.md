@@ -2,7 +2,7 @@
 
 ## Publishing
 
-The live app is hosted on GitHub Pages at https://coeeeuer.github.io/equipment-tracker/.
+The app is being moved from GitHub Pages to Vercel (static hosting, no build step). See vercel.json.
 
 For branch-based GitHub Pages publishing, the repository's Pages setting must point to:
 - Branch: `main`
