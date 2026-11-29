@@ -1,10 +1,10 @@
-const V = 'eq-v7';
+const V = 'eq-v8';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(V).then(cache =>
-      Promise.all(SHELL.map(url => cache.add(url).catch(() => {})))
+      Promise.all(SHELL.map(url => cache.add(url).catch(() => {}))).then(() => self.skipWaiting())
     )
   );
 });
