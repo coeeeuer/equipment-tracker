@@ -228,11 +228,14 @@ revoke all on function public.notify_generator_maintenance_on_meter_change() fro
 
 -- Daily check at 06:00 UTC (07:00 in Lagos). Only where pg_cron is installed.
 do $do$
+declare job_exists boolean;
 begin
   if to_regnamespace('cron') is not null
-     and to_regprocedure('public.send_daily_equipment_and_generator_digest()') is not null
-     and not exists (select 1 from cron.job where jobname='equipment-daily-digest') then
-    perform cron.schedule('equipment-daily-digest','0 6 * * *','select public.send_daily_equipment_and_generator_digest();');
+     and to_regprocedure('public.send_daily_equipment_and_generator_digest()') is not null then
+    execute 'select exists (select 1 from cron.job where jobname = ''equipment-daily-digest'')' into job_exists;
+    if not job_exists then
+      execute 'select cron.schedule(''equipment-daily-digest'', ''0 6 * * *'', ''select public.send_daily_equipment_and_generator_digest();'')';
+    end if;
   end if;
 end
 $do$;
