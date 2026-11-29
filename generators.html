@@ -64,7 +64,6 @@ footer{font-size:12px;color:var(--muted);margin-top:24px}
   </section>
   <section id="registerPanel" class="card" hidden>
     <h2 id="formTitle">Register generator</h2>
-    <p>Enter only details confirmed from the generator nameplate or records. Unknown specifications can remain blank. The linked asset code will be created with the GEN- prefix automatically.</p>
     <form id="generatorForm">
       <div class="grid">
         <label>Generator name *
@@ -124,9 +123,6 @@ footer{font-size:12px;color:var(--muted);margin-top:24px}
         <label>Ambient reference temperature (°C)<input name="ambient_temperature_c" type="number" step="0.1"></label>
         <label>Current hour-meter reading<input name="hour_meter_reading" type="number" min="0" step="0.1"></label>
       </div>
-      <label>Notes / source of specifications
-        <textarea name="notes" placeholder="Nameplate checked, manual reference, or details still to verify."></textarea>
-      </label>
       <div class="notice">Responsible department: <strong>Biomedical Engineering</strong>. This is assigned automatically. Do not choose a ward for a generator.</div>
       <div class="actions">
         <button class="primary" type="submit" id="saveGenerator">Save generator</button>
