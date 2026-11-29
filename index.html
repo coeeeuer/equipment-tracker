@@ -193,7 +193,7 @@ label.f textarea{min-height:84px;resize:vertical}
     <a href="#/" data-nav="today"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Today</a>
     <a href="#/devices" data-nav="devices"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Devices</a>
     <a href="#/scan" class="scan" data-nav="scan"><span class="disc"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg></span>Scan</a>
-    <a href="./generators.html" data-nav="generators" aria-label="Generator management"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7l0-7z"/></svg>Generators</a>
+    <a href="/equipment-tracker/generators.html?open=1" data-nav="generators" aria-label="Generator management"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7l0-7z"/></svg>Generators</a>
     <a href="#/more" data-nav="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</a>
   </div>
 </nav>
@@ -657,7 +657,7 @@ function devRow(d,extra){
 function viewToday(){
   const act=S.devices.filter(d=>!d.retired);
   if(!S.devices.length){
-    return '<h1>Today</h1><p class="sub">'+fmt(today())+'</p><div class="empty"><b style="color:var(--ink)">No medical equipment registered yet.</b><br>Add the first medical equipment item here. Generators are registered and managed separately under Generators.<div class="btnrow"><button class="btn primary" data-act="addDevice">Add a device</button><a class="btn" href="./generators.html">Generators</a></div></div>';
+    return '<h1>Today</h1><p class="sub">'+fmt(today())+'</p><div class="empty"><b style="color:var(--ink)">No medical equipment registered yet.</b><br>Add the first medical equipment item here. Generators are registered and managed separately under Generators.<div class="btnrow"><button class="btn primary" data-act="addDevice">Add a device</button><a class="btn" href="/equipment-tracker/generators.html">Generators</a></div></div>';
   }
   const down=act.filter(d=>openFault(d)),due=act.filter(d=>!openFault(d)&&dueIn(d)!==null&&dueIn(d)<0),ok=act.length-down.length-due.length;
   const up=uptime30();
@@ -668,7 +668,7 @@ function viewToday(){
   const rep=act.map(d=>({d,n:S.faults.filter(f=>f.deviceId===d.id&&dayNum(f.reportedAt)>=cutoff).length})).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,5);
   let h='<div class="top"><h1>Today</h1><button class="btn" data-act="refresh" aria-label="Refresh data">Refresh</button></div><p class="sub">'+fmt(today())+(up!==null?' · '+up+'% equipment uptime, last 30 days':'')+'</p>';
   h+='<div class="strip"><a href="#/devices?f=down" style="--c:var(--bad)"><b>'+down.length+'</b><span>Down</span></a><a href="#/devices?f=due" style="--c:var(--warn)"><b>'+due.length+'</b><span>Service overdue</span></a><a href="#/devices?f=ok" style="--c:var(--ok)"><b>'+ok+'</b><span>Working</span></a></div>';
-  h+='<div class="actions"><button class="btn primary" data-act="pickReport">Report a fault</button><a class="btn" href="./generators.html">Generator management</a></div>';
+  h+='<div class="actions"><button class="btn primary" data-act="pickReport">Report a fault</button><a class="btn" href="/equipment-tracker/generators.html">Generator management</a></div>';
   h+='<div class="sec"><h2>Open faults <small>'+faults.length+'</small></h2>';
   h+=faults.length?'<div class="list">'+faults.map(f=>{const d=dev(f.deviceId);return '<a class="tag" style="--c:var(--bad)" href="#/d/'+esc(d.id)+'"><div class="t"><div><div class="n">'+esc(d.name)+(d.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(d.id)+' · '+esc(d.ward)+'</div></div>'+(f.priority==='Urgent'?'<span class="pill bad">Urgent</span>':'<span class="pill">'+esc(f.stage)+'</span>')+'</div><div class="d">'+esc(f.desc)+'</div><div class="m">Down '+daysOpen(f)+' day'+(daysOpen(f)===1?'':'s')+' · '+esc(f.stage)+(f.reporter?' · from '+esc(f.reporter):'')+'</div></a>';}).join('')+'</div>':'<div class="empty">No open faults. Everything reported has been fixed.</div>';
   h+='</div>';
@@ -806,7 +806,7 @@ function viewMore(){
   '<div class="tag" style="--c:var(--brand)"><div class="n">Monthly report</div><div class="m">Uptime, faults, costs and overdue servicing, ready to print for management.</div><div class="btnrow"><a class="btn primary" href="#/report">Open monthly report</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Wards & departments</div><div class="m">Register and manage the hospital locations used when assigning equipment.</div><div class="btnrow"><a class="btn primary" href="#/locations">Open locations</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Hospital-wide asset register</div><div class="m">Browse the canonical register with database-side search, filters and pagination.</div><div class="btnrow"><a class="btn primary" href="#/assets">Open asset register</a></div></div>'+
-  '<div class="tag" style="--c:var(--brand)"><div class="n">Generators</div><div class="m">Separate generator records, refuelling, servicing and breakdown history.</div><div class="btnrow"><a class="btn primary" href="./generators.html">Open generators</a></div></div>'+
+  '<div class="tag" style="--c:var(--brand)"><div class="n">Generators</div><div class="m">Separate generator records, refuelling, servicing and breakdown history.</div><div class="btnrow"><a class="btn primary" href="/equipment-tracker/generators.html">Open generators</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Ward audit</div><div class="m">Walk a ward, scan every device, and see what is missing or in the wrong place.</div><div class="btnrow"><a class="btn primary" href="#/audit">'+(audit?'Continue audit':'Start an audit')+'</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Handover pack</div><div class="m">One Excel file with every device, fault, service and audit, for the next engineer or your records.</div><div class="btnrow"><button class="btn" data-act="handover">Download handover pack</button></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Import devices from Excel</div><div class="m">Add many devices at once from a spreadsheet instead of typing each one.</div><div class="btnrow"><a class="btn" href="#/import">Import devices</a></div></div>'+
@@ -1292,7 +1292,7 @@ function generatorMaintenanceBaselineForm(g){
 }
 function viewGenerator(id){
   const g=generatorById(id);
-  let h='<div class="top"><a class="back" href="./generators.html">‹ Generators</a>'+(g&&canManageHospital()?'<button class="btn" data-act="editGenerator" data-id="'+g.id+'">Edit</button>':'')+'</div>';
+  let h='<div class="top"><a class="back" href="/equipment-tracker/generators.html">‹ Generators</a>'+(g&&canManageHospital()?'<button class="btn" data-act="editGenerator" data-id="'+g.id+'">Edit</button>':'')+'</div>';
   const gate=moduleGate();if(gate)return h+gate;
   if(!g)return h+'<div class="empty">Generator not found.</div>';
   const fuel=S.generatorFuelLogs.filter(x=>x.generatorId===g.id),services=S.generatorMaintenance.filter(x=>x.generatorId===g.id),faults=S.generatorFaults.filter(x=>x.generatorId===g.id);
