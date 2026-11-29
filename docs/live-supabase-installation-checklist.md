@@ -39,7 +39,8 @@ Last checked: 2026-11-29.
 | 010 Asset work-order history | Fault/repair/PM/calibration records | Not installed |
 | 011 Capacity/search indexes | Trigram and composite indexes | Not installed |
 | 012 Public asset QR reporting | Canonical QR lookups, public fault reporting and legacy department-ID validation | Not installed |
-| 013 Generator asset synchronisation | Automatically assign Central Hospital ID and create/update the canonical asset for every generator | Not installed |\n| 014 Generator Biomedical Engineering responsibility | Automatically assign each generator and its canonical QR asset to Biomedical Engineering | Not installed |
+| 013 Generator asset synchronisation | Automatically assign Central Hospital ID and create/update the canonical asset for every generator | Not installed |
+| 014 Generator Biomedical Engineering responsibility | Automatically assign each generator and its canonical QR asset to Biomedical Engineering | Not installed |
 
 ## How installation will be confirmed
 
