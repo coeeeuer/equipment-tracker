@@ -126,7 +126,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_responsible_department_id uuid;
 begin
@@ -142,7 +142,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists assets_protect_generator_department on public.assets;
 create trigger assets_protect_generator_department
