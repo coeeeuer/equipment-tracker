@@ -80,8 +80,8 @@ begin
 end;
 $$;
 
-drop trigger if exists generators_assign_responsible_department on public.generators;
-create trigger generators_assign_responsible_department
+drop trigger if exists generators_z_assign_responsible_department on public.generators;
+create trigger generators_z_assign_responsible_department
 before insert or update of hospital_id, responsible_department_id
 on public.generators
 for each row
