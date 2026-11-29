@@ -119,6 +119,7 @@ jobs:
             v_count integer;
             v_department uuid;
             v_other_department uuid;
+            v_transfer_blocked boolean;
           begin
             select id into v_hospital from public.hospitals where slug = 'central-hospital';
             insert into public.generators (asset_code, name, manufacturer, model, operational_status)
