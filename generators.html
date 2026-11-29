@@ -64,14 +64,14 @@ footer{font-size:12px;color:var(--muted);margin-top:24px}
   </section>
   <section id="registerPanel" class="card" hidden>
     <h2 id="formTitle">Register generator</h2>
-    <p>Enter only details confirmed from the generator nameplate or records. Unknown specifications can remain blank.</p>
+    <p>Enter only details confirmed from the generator nameplate or records. Unknown specifications can remain blank. The linked asset code will be created with the GEN- prefix automatically.</p>
     <form id="generatorForm">
       <div class="grid">
         <label>Generator name *
           <input name="name" required maxlength="120" placeholder="e.g. Main Generator">
         </label>
-        <label>Generator asset code *
-          <input name="asset_code" required maxlength="60" placeholder="e.g. GEN-001">
+        <label>Generator code suffix *
+          <input name="asset_code" required maxlength="56" placeholder="e.g. 001">
         </label>
         <label>Manufacturer
           <input name="manufacturer" placeholder="e.g. FG Wilson">
@@ -166,7 +166,7 @@ async function loadGenerators(){
   $('#counts').textContent=rows.length+' registered generator'+(rows.length===1?'':'s');
   $('#generatorList').innerHTML=rows.length?rows.map(g=>{
     const status=String(g.operational_status||'unknown').replaceAll('_',' ');
-    return '<article class="generator"><strong>'+esc(g.name)+'</strong><div class="meta">'+esc(g.asset_code)+' · '+esc([g.manufacturer,g.model].filter(Boolean).join(' '))+'</div>'+
+    return '<article class="generator"><strong>'+esc(g.name)+'</strong><div class="meta">GEN-'+esc(g.asset_code)+' · '+esc([g.manufacturer,g.model].filter(Boolean).join(' '))+'</div>'+
       '<span class="pill">'+esc(status)+'</span><div class="meta">'+esc(g.location||'Installation location not recorded')+' · Biomedical Engineering</div>'+
       '<div class="meta">Standby: '+esc(g.standby_kva==null?'—':g.standby_kva+' kVA')+' · Prime: '+esc(g.prime_kva==null?'—':g.prime_kva+' kVA')+'</div>'+
       '<div class="actions"><a class="button" href="./index.html#/generator/'+encodeURIComponent(g.id)+'">Open full record</a></div></article>';
