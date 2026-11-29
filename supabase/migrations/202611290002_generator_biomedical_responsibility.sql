@@ -117,6 +117,41 @@ on public.generators
 for each row
 execute function public.sync_generator_department_to_asset();
 
+
+-- Prevent the generic asset-transfer workflow from moving a generator's
+-- canonical QR asset into a ward. Generator ownership is fixed to Biomedical
+-- Engineering; the physical installation location is maintained separately.
+create or replace function public.protect_generator_asset_department()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_responsible_department_id uuid;
+begin
+  select g.responsible_department_id
+    into v_responsible_department_id
+  from public.generators g
+  where g.asset_id = old.id
+    and g.hospital_id = old.hospital_id;
+
+  if found and new.department_id is distinct from v_responsible_department_id then
+    raise exception 'Generator assets must remain assigned to Biomedical Engineering';
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists assets_protect_generator_department on public.assets;
+create trigger assets_protect_generator_department
+before update of department_id on public.assets
+for each row
+execute function public.protect_generator_asset_department();
+
+revoke all on function public.protect_generator_asset_department() from public, anon, authenticated;
+
 -- These functions are trigger-only, not callable as public RPC endpoints.
 revoke all on function public.assign_generator_responsible_department() from public, anon, authenticated;
 revoke all on function public.sync_generator_department_to_asset() from public, anon, authenticated;
