@@ -135,11 +135,6 @@ footer{font-size:12px;color:var(--muted);margin-top:24px}
     </form>
   </section>
   <section class="card">
-    <h2>Manufacturer maintenance schedule</h2>
-    <p>Schedule for this generator based on FG Wilson guidance. Due dates and hour-meter targets remain unset until the last completed service and current meter reading are confirmed.</p>
-    <div id="serviceSchedule"><p>Loading manufacturer schedule…</p></div>
-  </section>
-  <section class="card">
     <h2>Registered generators</h2>
     <div id="generatorList"><p>Loading…</p></div>
   </section>
@@ -189,34 +184,6 @@ function formRow(fd){
   row.hour_meter_recorded_at=row.hour_meter_reading==null?null:new Date().toISOString();
   return row;
 }
-async function loadServiceSchedule(){
-  const host=$('#serviceSchedule');
-  const {data:gdata,error:gerror}=await sb.from('generators').select('id,name,asset_code').order('asset_code');
-  if(gerror){host.innerHTML='<div class="notice error">Could not load generator list: '+esc(gerror.message)+'</div>';return;}
-  const {data,error}=await sb.from('generator_service_schedules')
-    .select('generator_id,schedule_code,task_name,interval_hours,interval_months,interval_days,applies_when,source_reference,notes,last_completed_date,last_completed_hours,next_due_date,next_due_hours,active')
-    .eq('active',true)
-    .order('schedule_code');
-  if(error){host.innerHTML='<div class="notice error">Could not load maintenance schedule: '+esc(error.message)+'</div>';return;}
-  const rows=data||[];
-  if(!rows.length){host.innerHTML='<p>No manufacturer schedule has been configured.</p>';return;}
-  const names=new Map((gdata||[]).map(g=>[g.id,g.name+' · GEN-'+g.asset_code]));
-  host.innerHTML=rows.map(s=>{
-    const intervals=[];
-    if(s.interval_hours)intervals.push(s.interval_hours.toLocaleString()+' operating hours');
-    if(s.interval_months)intervals.push(s.interval_months+' month'+(s.interval_months===1?'':'s'));
-    if(s.interval_days)intervals.push(s.interval_days+' days');
-    const due=s.next_due_date?'Due date: '+esc(s.next_due_date):'Calendar due date: baseline needed';
-    const dueHours=s.next_due_hours!=null?'Due at: '+esc(s.next_due_hours)+' h':'Hour-meter due: baseline needed';
-    return '<article class="generator"><strong>'+esc(names.get(s.generator_id)||'Generator')+' — '+esc(s.task_name)+'</strong>'+
-      '<div class="meta">Interval: '+esc(intervals.join(' or ')||'As specified')+'</div>'+
-      '<div class="meta">'+esc(s.applies_when||'')+'</div>'+
-      '<span class="pill">'+(s.next_due_date||s.next_due_hours!=null?'Due target recorded':'Awaiting service baseline')+'</span>'+
-      '<div class="meta">'+due+' · '+dueHours+'</div>'+
-      '<p class="small">'+esc(s.notes||'')+'</p>'+
-      '<div class="meta">Source: '+esc(s.source_reference||'')+'</div></article>';
-  }).join('');
-}
 async function init(){
   try{
     const {data,error}=await sb.auth.getSession();
@@ -231,7 +198,6 @@ async function init(){
     }
     setVisible('#workspace',true);
     await loadGenerators();
-    await loadServiceSchedule();
   }catch(e){showMessage('Generator page could not start: '+(e.message||String(e)),'error');}
 }
 $('#openForm').addEventListener('click',()=>{hideMessage();setVisible('#registerPanel',true);$('#registerPanel').scrollIntoView({behavior:'smooth',block:'start'});});
