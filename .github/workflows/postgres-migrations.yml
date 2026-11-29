@@ -168,7 +168,7 @@ jobs:
             set operational_status = 'operational'
             where asset_code = 'CI-GEN-RLS-001';
           reset role;
-          do $
+          do $$
           begin
             if not exists (
               select 1 from public.generators g
@@ -180,9 +180,9 @@ jobs:
             ) then
               raise exception 'Biomedical RLS session could not register and synchronise a generator';
             end if;
-          end $;
+          end $$;
           rollback;
-          do $
+          do $$
           begin
             if not has_function_privilege('anon', 'public.get_asset_public(uuid)', 'EXECUTE')
               or not has_function_privilege('anon', 'public.report_asset_fault(uuid,text,text,text)', 'EXECUTE') then
