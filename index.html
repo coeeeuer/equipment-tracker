@@ -1221,7 +1221,7 @@ function generatorLogForm(g,kind){
     sheet('Complete routine maintenance · '+g.name,
       '<div class="two">'+field('Completion date','date',{type:'date',value:today(),required:true})+field('Hour-meter reading','hours',{type:'number',value:g.hours,required:true})+'</div>'+
       field('Performed by','by',{required:true}),
-      async fd=>{const reading=numOrNull(fd.hours);if(reading==null||reading<0){toast('Enter the hour-meter reading');return;}const q=sb.from('generator_maintenance').insert({generator_id:g.id,service_date:fd.date,hour_meter_reading:reading,service_type:'Preventive maintenance',work_performed:'Routine preventive maintenance completed',performed_by:fd.by,recorded_by:session.user.id});if(await run(q,'Routine maintenance marked completed'))closeSheet();});
+      async fd=>{const reading=numOrNull(fd.hours);if(reading==null||reading<0||(g.hours!==''&&reading<Number(g.hours))){toast('Check the hour-meter reading');return;}const q=sb.from('generator_maintenance').insert({generator_id:g.id,service_date:fd.date,hour_meter_reading:reading,service_type:'Preventive maintenance',work_performed:'Routine preventive maintenance completed',performed_by:fd.by,recorded_by:session.user.id});if(await run(q,'Routine maintenance marked completed'))closeSheet();});
   }else{
     sheet('Report generator breakdown · '+g.name,
       field('Date and time','date',{type:'datetime-local',value:new Date().toISOString().slice(0,16),required:true})+
