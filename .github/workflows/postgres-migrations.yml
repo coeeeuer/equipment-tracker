@@ -118,6 +118,7 @@ jobs:
             v_asset_status text;
             v_count integer;
             v_department uuid;
+            v_other_department uuid;
           begin
             select id into v_hospital from public.hospitals where slug = 'central-hospital';
             insert into public.generators (asset_code, name, manufacturer, model, operational_status)
@@ -138,6 +139,14 @@ jobs:
               where a.id = v_asset and a.department_id = v_department
             ) then
               raise exception 'Generator or QR asset was not assigned to Biomedical Engineering';
+            end if;
+
+            select id into v_other_department from public.departments
+              where hospital_id = v_hospital and id <> v_department limit 1;
+            update public.generators set responsible_department_id = v_other_department where id = v_generator;
+            if (select responsible_department_id from public.generators where id = v_generator) <> v_department
+              or (select department_id from public.assets where id = v_asset) <> v_department then
+              raise exception 'Generator responsibility can be moved away from Biomedical Engineering';
             end if;
 
             select asset_code, model, operational_status
