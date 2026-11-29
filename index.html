@@ -1373,6 +1373,7 @@ document.addEventListener('click',async e=>{
     case 'editGenerator':generatorForm(generatorById(id));break;
     case 'fuelLog':{const g=generatorById(id);if(g)generatorLogForm(g,'fuel');break;}
     case 'generatorService':{const g=generatorById(id);if(g)generatorLogForm(g,'maintenance');break;}
+    case 'maintenanceBaseline':{const g=generatorById(id);if(g)generatorMaintenanceBaselineForm(g);break;}
     case 'generatorFault':{const g=generatorById(id);if(g)generatorLogForm(g,'fault');break;}
     case 'updateGeneratorFault':{const f=S.generatorFaults.find(x=>x.id===id);if(f)generatorFaultUpdateForm(f);break;}
     case 'filter':devFilter=t.dataset.v;render();break;
