@@ -191,7 +191,7 @@ label.f textarea{min-height:84px;resize:vertical}
 <nav class="bar" aria-label="Main" style="display:none">
   <div class="in">
     <a href="#/" data-nav="today"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Today</a>
-    <a href="#/devices" data-nav="devices"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Devices</a>
+    <a href="#/assets" data-nav="devices"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Equipment</a>
     <a href="#/scan" class="scan" data-nav="scan"><span class="disc"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg></span>Scan</a>
     <a href="./generators.html?open=1" data-nav="generators" aria-label="Generator management"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7l0-7z"/></svg>Generators</a>
     <a href="#/more" data-nav="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</a>
@@ -220,7 +220,7 @@ let toastTimer;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800);}
 
 /* ---------- state ---------- */
-let S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsError:''};
+let S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsError:'',assetCounts:null,assetRecent:[]};
 let session=null,loaded=false,loading=false,lastSig='',dataChanged=false;
 let appRole=null,modulesReady=false,modulesError='';
 let assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};
@@ -287,16 +287,24 @@ async function loadAll(){
       const wo=await sb.from('asset_work_orders').select('id,asset_id,priority,status,description,reporter_name,reported_at').eq('work_order_type','fault').in('status',['open','in_progress','awaiting_parts']).order('reported_at',{ascending:false}).limit(100);
       if(wo.error)throw wo.error;
       const ids=[...new Set((wo.data||[]).map(x=>x.asset_id))],am={},dm={};
-      if(ids.length){
-        const [as,dp]=await Promise.all([sb.from('assets').select('id,asset_code,name,critical,department_id').in('id',ids),sb.from('departments').select('id,name')]);
-        if(as.error)throw as.error;
-        (as.data||[]).forEach(x=>{am[x.id]=x;});
-        (dp.data||[]).forEach(x=>{dm[x.id]=x.name;});
-      }
+      const [as,dp]=await Promise.all([ids.length?sb.from('assets').select('id,asset_code,name,critical,department_id').in('id',ids):Promise.resolve({data:[]}),sb.from('departments').select('id,name')]);
+      if(as.error)throw as.error;
+      (as.data||[]).forEach(x=>{am[x.id]=x;});
+      (dp.data||[]).forEach(x=>{dm[x.id]=x.name;});
+      try{
+        const [cT,cS,cD,rc]=await Promise.all([
+          sb.from('assets').select('id',{count:'exact',head:true}).neq('operational_status','retired'),
+          sb.from('assets').select('id',{count:'exact',head:true}).eq('operational_status','in_service'),
+          sb.from('assets').select('id',{count:'exact',head:true}).in('operational_status',['under_maintenance','out_of_service']),
+          sb.from('assets').select('id,asset_code,name,critical,department_id,operational_status,created_at').neq('operational_status','retired').order('created_at',{ascending:false}).limit(5)]);
+        if(cT.error||cS.error||cD.error||rc.error)throw new Error('assets summary');
+        S.assetCounts={total:cT.count||0,inService:cS.count||0,down:cD.count||0};
+        S.assetRecent=(rc.data||[]).map(x=>({id:x.id,code:x.asset_code,name:x.name,critical:!!x.critical,department:dm[x.department_id]||'',status:x.operational_status}));
+      }catch(e2){S.assetCounts=null;S.assetRecent=[];}
       S.assetFaults=(wo.data||[]).map(x=>{const a=am[x.asset_id]||{};return {id:x.id,assetId:x.asset_id,code:a.asset_code||'',name:a.name||'Asset',critical:!!a.critical,department:dm[a.department_id]||'',priority:x.priority,status:x.status,desc:x.description,reporter:x.reporter_name||'',reportedAt:x.reported_at};});
       S.assetFaultsError='';
     }catch(e){S.assetFaults=[];S.assetFaultsError='Faults on registered assets could not be loaded.';}
-    const sig=JSON.stringify([S.devices,S.faults,S.services,S.audits,S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,S.generatorSchedules,S.assetFaults,S.assetFaultsError,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
+    const sig=JSON.stringify([S.devices,S.faults,S.services,S.audits,S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,S.generatorSchedules,S.assetFaults,S.assetFaultsError,S.assetCounts,S.assetRecent,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
     loaded=true;
     return true;
   }catch(e){toast('Could not reach the server. Check your connection.');return false;}
@@ -472,14 +480,14 @@ async function fetchAssetRegister(){
   }
 }
 function viewAssets(){
-  if(assetRegister.error)return '<div class="top"><a class="back" href="#/more">‹ Account</a></div><h1>Hospital asset register</h1><div class="fault"><b>Register unavailable</b><p>'+esc(assetRegister.error)+'</p><p class="small">This register requires the Batch 1 database foundation to be installed and verified on staging. The existing equipment register remains separate and unchanged.</p><button class="btn" data-act="assetRetry">Try again</button></div>';
+  if(assetRegister.error)return '<div class="top"><a class="back" href="#/">‹ Today</a></div><h1>Hospital asset register</h1><div class="fault"><b>Register unavailable</b><p>'+esc(assetRegister.error)+'</p><p class="small">This register requires the Batch 1 database foundation to be installed and verified on staging. The existing equipment register remains separate and unchanged.</p><button class="btn" data-act="assetRetry">Try again</button></div>';
   if(!assetRegister.ready&&!assetRegister.loading){fetchAssetRegister();return '<h1>Hospital asset register</h1><p class="sub">Loading one page of canonical asset records...</p>';}
   if(assetRegister.loading)return '<h1>Hospital asset register</h1><p class="sub">Loading...</p>';
   const start=assetRegister.total?assetRegister.page*assetRegister.pageSize+1:0;
   const end=Math.min(assetRegister.total,(assetRegister.page+1)*assetRegister.pageSize);
   const dmap=Object.fromEntries(assetRegister.departments.map(x=>[x.id,x.name]));
   const cmap=Object.fromEntries(assetRegister.categories.map(x=>[x.id,x.name]));
-  let h='<div class="top"><a class="back" href="#/more">‹ Account</a>'+(canManageHospital()?'<button class="btn primary" data-act="addAsset">Register asset</button>':'')+'</div><h1>Hospital asset register</h1><p class="sub">Canonical hospital-wide register · '+assetRegister.total.toLocaleString('en-NG')+' records</p>';
+  let h='<div class="top"><a class="back" href="#/">‹ Today</a>'+(canManageHospital()?'<button class="btn primary" data-act="addAsset">Register asset</button>':'')+'</div><h1>Hospital asset register</h1><p class="sub">Canonical hospital-wide register · '+assetRegister.total.toLocaleString('en-NG')+' records</p>';
   h+='<div class="actions"><input class="search" id="assetSearch" type="search" placeholder="Search name, asset code, model or serial" value="'+esc(assetRegister.search)+'" aria-label="Search assets"><button class="btn primary" data-act="assetSearch">Search</button></div>';
   h+='<div class="two"><label class="f">Status<select id="assetStatus">'+[['all','All statuses'],['unknown','Unknown'],['in_service','In service'],['under_maintenance','Under maintenance'],['out_of_service','Out of service'],['in_storage','In storage'],['retired','Retired'],['missing','Missing']].map(x=>'<option value="'+x[0]+'"'+(assetRegister.status===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>';
   h+='<label class="f">Department<select id="assetDepartment"><option value="all">All departments</option>'+assetRegister.departments.map(x=>'<option value="'+esc(x.id)+'"'+(assetRegister.department===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label></div>';
@@ -684,6 +692,9 @@ function generatorScheduleState(g){
 function hospitalTodayHtml(){
   let h='';
   if(S.assetFaultsError)h+='<div class="fault"><b>Some faults may be missing.</b><p>'+esc(S.assetFaultsError)+' Tap Refresh, or check the connection.</p></div>';
+  if(S.assetCounts){
+    h+='<div class="strip"><a href="#/assets" style="--c:var(--brand)"><b>'+S.assetCounts.total+'</b><span>Registered</span></a><a href="#/assets" style="--c:var(--ok)"><b>'+S.assetCounts.inService+'</b><span>In service</span></a><a href="#/assets" style="--c:var(--bad)"><b>'+S.assetCounts.down+'</b><span>Out of service</span></a></div>';
+  }
   const rank=f=>(f.critical?0:2)+((f.priority==='urgent'||f.priority==='high')?0:1);
   const af=S.assetFaults.slice().sort((a,b)=>rank(a)-rank(b)||String(a.reportedAt).localeCompare(String(b.reportedAt)));
   h+='<div class="sec"><h2>Open asset faults <small>'+af.length+'</small></h2>';
@@ -693,6 +704,9 @@ function hospitalTodayHtml(){
     return '<a class="tag" style="--c:var(--bad)" href="#/asset/'+esc(f.assetId)+'"><div class="t"><div><div class="n">'+esc(f.name)+(f.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(f.code)+(f.department?' · '+esc(f.department):'')+'</div></div>'+(urgent?'<span class="pill bad">Urgent</span>':'<span class="pill">'+esc(f.status.replace('_',' '))+'</span>')+'</div><div class="d">'+esc(f.desc)+'</div><div class="m">Reported '+fmt(String(f.reportedAt).slice(0,10))+' · open '+days+' day'+(days===1?'':'s')+(f.reporter?' · '+esc(f.reporter):'')+'</div></a>';
   }).join('')+'</div>':'<div class="empty">No open faults on registered assets.</div>';
   h+='</div>';
+  if(S.assetRecent.length){
+    h+='<div class="sec"><h2>Recently registered</h2><div class="list">'+S.assetRecent.map(a=>'<a class="tag" style="--c:var(--brand)" href="#/asset/'+esc(a.id)+'"><div class="t"><div><div class="n">'+esc(a.name)+(a.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(a.code)+(a.department?' · '+esc(a.department):'')+'</div></div><span class="pill">'+esc(String(a.status||'').replace(/_/g,' '))+'</span></div></a>').join('')+'</div></div>';
+  }
   if(S.generators.length){
     h+='<div class="sec"><h2>Generators <small>'+S.generators.length+'</small></h2><div class="list">'+S.generators.map(g=>{
       const faults=S.generatorFaults.filter(f=>f.generatorId===g.id&&!f.resolvedAt&&f.status!=='Resolved');
@@ -1378,9 +1392,9 @@ function render(){
   let h,nav='today';
   switch(p[0]){
     case 'devices':nav='devices';h=viewDevices(q);break;
-    case 'assets':nav='more';h=viewAssets();break;
-    case 'asset':nav='more';h=viewAssetDetail(decodeURIComponent(p[1]||''));break;
-    case 'asset-label':nav='more';h=viewAssetLabel(decodeURIComponent(p[1]||''));break;
+    case 'assets':nav='devices';h=viewAssets();break;
+    case 'asset':nav='devices';h=viewAssetDetail(decodeURIComponent(p[1]||''));break;
+    case 'asset-label':nav='devices';h=viewAssetLabel(decodeURIComponent(p[1]||''));break;
     case 'd':nav='devices';h=viewDevice(decodeURIComponent(p[1]||''),q);break;
     case 'label':nav='devices';h=viewLabel(decodeURIComponent(p[1]||''));break;
     case 'labels':nav='devices';h=viewLabels();break;
@@ -1490,7 +1504,7 @@ window.addEventListener('hashchange',()=>{closeSheet();render();window.scrollTo(
 sb.auth.onAuthStateChange(async (ev,s)=>{
   const was=!!session;session=s;
   if(session&&!was){assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};await loadAll();render();}
-  else if(!session&&was){S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsError:''};assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};appRole=null;modulesReady=false;loaded=false;render();}
+  else if(!session&&was){S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsError:'',assetCounts:null,assetRecent:[]};assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};appRole=null;modulesReady=false;loaded=false;render();}
 });
 /* ---------- safe app updates ---------- */
 let updateRegistration=null,updateRefreshRequested=false,updateCheckTimer=null;
