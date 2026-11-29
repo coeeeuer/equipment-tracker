@@ -1248,7 +1248,7 @@ function generatorMaintenanceCard(g){
   const s=S.generatorSchedules.find(x=>x.generatorId===g.id);
   let body='';
   if(!s) body='<div class="empty">Maintenance schedule unavailable.</div>';
-  else if(!s.nextDate&&!s.nextHours) body='<div class="empty">Maintenance baseline not set.</div>';
+  else if(!s.nextDate&&!s.nextHours) body='<div class="stat"><b>12 months or 500 operating hours</b><span>Whichever comes first · baseline not set</span></div>';
   else{
     const todayDate=new Date(today()+'T00:00:00');
     const dueDate=s.nextDate?new Date(s.nextDate+'T00:00:00'):null;
