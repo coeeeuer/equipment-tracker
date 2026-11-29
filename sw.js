@@ -1,4 +1,4 @@
-const V = 'eq-v16';
+const V = 'eq-v17';
 const SHELL = ['./', './index.html', './generators.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -29,6 +29,23 @@ self.addEventListener('fetch', event => {
 
   // Never cache live data or API responses.
   if (url.hostname.endsWith('supabase.co')) return;
+
+  // Generator management is a separate page: fetch that exact page rather than
+  // falling back to the equipment dashboard during navigation.
+  if (url.origin === self.location.origin && url.pathname.endsWith('/equipment-tracker/generators.html')) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(V).then(cache => cache.put('./generators.html', copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('./generators.html'))
+    );
+    return;
+  }
 
   // Always check the network for the app shell; use the cached shell only offline.
   if (request.mode === 'navigate' ||
