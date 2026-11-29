@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5e6b">
+<title>Central Hospital | Generator Management</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#edf1f0;--surface:#fff;--ink:#12262b;--muted:#5d7176;--line:#d3dddb;--brand:#0f5e6b;--ok:#1e8a5a;--bad:#c23b30;--warn:#c98100;box-sizing:border-box}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:18px 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+a{color:var(--brand);text-decoration:none;font-weight:650}
+h1{font-size:28px;line-height:1.15;margin:5px 0}
+h2{font-size:18px;margin:0 0 12px}
+p{margin:6px 0;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+button,.button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:11px 15px;min-height:44px;font:600 15px system-ui;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:7px}
+button.primary,.button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:13px;font-weight:650;color:var(--muted);margin-top:11px}
+input,select,textarea{display:block;width:100%;min-height:45px;margin-top:5px;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#12262b;font:15px system-ui}
+textarea{min-height:84px;resize:vertical}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.notice{padding:12px 14px;border-radius:10px;background:#e3edec;color:#234448;margin:12px 0;white-space:pre-wrap}
+.notice.error{background:#fbe9e7;color:#8d2e27}
+.notice.success{background:#e4f4eb;color:#176644}
+.generator{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px;margin:10px 0}
+.generator strong{display:block;font-size:16px}
+.meta{font-size:13px;color:var(--muted);margin-top:3px}
+.pill{font-size:12px;padding:3px 8px;border-radius:20px;background:#e3edec;display:inline-block;margin-top:7px}
+#registerPanel[hidden]{display:none}
+.small{font-size:13px}
+footer{font-size:12px;color:var(--muted);margin-top:24px}
+@media(max-width:420px){.grid{grid-template-columns:1fr}main{padding-left:12px;padding-right:12px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a href="./index.html#/">← Back to Equipment Tracker</a>
+  <span id="identity" class="small"></span>
+</header>
+<h1>Generator Management</h1>
+<p>Central Hospital power infrastructure. Generators are administered by Biomedical Engineering; physical installation location is recorded separately.</p>
+<div id="message" class="notice" hidden></div>
+<section id="signedOut" class="card" hidden>
+  <h2>Biomedical Engineering sign-in required</h2>
+  <p>This page uses the same Central Hospital account as the main Equipment Tracker.</p>
+  <div class="actions"><a class="button primary" href="./index.html#/">Open Equipment Tracker sign-in</a></div>
+</section>
+<section id="accessDenied" class="card" hidden>
+  <h2>Access not available</h2>
+  <p id="accessText">This account does not have Biomedical Engineering access.</p>
+</section>
+<section id="workspace" hidden>
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div><h2 style="margin:0">Generator register</h2><p id="counts">Loading registered generators…</p></div>
+      <button id="openForm" class="primary" type="button">Register generator</button>
+    </div>
+  </section>
+  <section id="registerPanel" class="card" hidden>
+    <h2 id="formTitle">Register generator</h2>
+    <p>Enter only details confirmed from the generator nameplate or records. Unknown specifications can remain blank.</p>
+    <form id="generatorForm">
+      <div class="grid">
+        <label>Generator name *
+          <input name="name" required maxlength="120" placeholder="e.g. Main Generator">
+        </label>
+        <label>Generator asset code *
+          <input name="asset_code" required maxlength="60" placeholder="e.g. GEN-001">
+        </label>
+        <label>Manufacturer
+          <input name="manufacturer" placeholder="e.g. FG Wilson">
+        </label>
+        <label>Model
+          <input name="model" placeholder="Model shown on nameplate">
+        </label>
+        <label>Serial number
+          <input name="serial_number">
+        </label>
+        <label>Fuel type
+          <select name="fuel_type"><option value="Diesel">Diesel</option><option value="Natural gas">Natural gas</option><option value="Other">Other</option><option value="">Not confirmed</option></select>
+        </label>
+        <label>Manufacture date
+          <input name="manufacture_date" type="date">
+        </label>
+        <label>Installation date
+          <input name="installation_date" type="date">
+        </label>
+        <label>Physical installation location
+          <input name="location" placeholder="e.g. Generator House">
+        </label>
+        <label>Operational status
+          <select name="operational_status"><option value="unknown">Not yet verified</option><option value="operational">Operational</option><option value="under_maintenance">Under maintenance</option><option value="out_of_service">Out of service</option><option value="retired">Retired</option></select>
+        </label>
+      </div>
+      <h2 style="margin-top:22px">Engine, alternator and controller</h2>
+      <div class="grid">
+        <label>Engine manufacturer<input name="engine_manufacturer"></label>
+        <label>Engine model<input name="engine_model"></label>
+        <label>Engine serial number<input name="engine_serial_number"></label>
+        <label>Alternator manufacturer<input name="alternator_manufacturer"></label>
+        <label>Alternator model<input name="alternator_model"></label>
+        <label>Controller model<input name="controller_model"></label>
+      </div>
+      <h2 style="margin-top:22px">Electrical ratings</h2>
+      <div class="grid">
+        <label>Standby capacity (kVA)<input name="standby_kva" type="number" min="0" step="0.01"></label>
+        <label>Standby output (kW)<input name="standby_kw" type="number" min="0" step="0.01"></label>
+        <label>Prime capacity (kVA)<input name="prime_kva" type="number" min="0" step="0.01"></label>
+        <label>Prime output (kW)<input name="prime_kw" type="number" min="0" step="0.01"></label>
+        <label>Rated voltage<input name="rated_voltage" placeholder="e.g. 400/230 V"></label>
+        <label>Phases<input name="phases" type="number" min="1" max="3" step="1"></label>
+        <label>Frequency (Hz)<input name="frequency_hz" type="number" min="0" step="0.01"></label>
+        <label>Power factor<input name="power_factor" type="number" min="0" max="1" step="0.01"></label>
+        <label>Rated speed (RPM)<input name="rated_rpm" type="number" min="0" step="1"></label>
+        <label>Fuel tank capacity (L)<input name="fuel_tank_capacity_l" type="number" min="0" step="0.1"></label>
+        <label>Standby current (A)<input name="standby_current_a" type="number" min="0" step="0.1"></label>
+        <label>Prime current (A)<input name="prime_current_a" type="number" min="0" step="0.1"></label>
+        <label>Ambient reference temperature (°C)<input name="ambient_temperature_c" type="number" step="0.1"></label>
+        <label>Current hour-meter reading<input name="hour_meter_reading" type="number" min="0" step="0.1"></label>
+      </div>
+      <label>Notes / source of specifications
+        <textarea name="notes" placeholder="Nameplate checked, manual reference, or details still to verify."></textarea>
+      </label>
+      <div class="notice">Responsible department: <strong>Biomedical Engineering</strong>. This is assigned automatically. Do not choose a ward for a generator.</div>
+      <div class="actions">
+        <button class="primary" type="submit" id="saveGenerator">Save generator</button>
+        <button type="button" id="cancelForm">Cancel</button>
+      </div>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Registered generators</h2>
+    <div id="generatorList"><p>Loading…</p></div>
+  </section>
+</section>
+<footer>Central Hospital Equipment Tracker · Generator module · Do not enter patient information here.</footer>
+</main>
+<script>
+(function(){
+'use strict';
+const SUPABASE_URL='https://kqayyuanjcbgopffbemt.supabase.co';
+const SUPABASE_KEY='sb_publishable_wwOwc97yqc1igaUZ5JphFw_976_93XO';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const numericFields=['standby_kva','standby_kw','prime_kva','prime_kw','phases','frequency_hz','power_factor','rated_rpm','standby_current_a','prime_current_a','ambient_temperature_c','fuel_tank_capacity_l','hour_meter_reading'];
+let currentSession=null;
+function showMessage(message,kind){
+  const el=$('#message');el.textContent=message;el.className='notice'+(kind?' '+kind:'');el.hidden=false;
+}
+function hideMessage(){$('#message').hidden=true;}
+function setVisible(id,visible){$(id).hidden=!visible;}
+async function loadGenerators(){
+  $('#generatorList').innerHTML='<p>Loading registered generators…</p>';
+  const {data,error}=await sb.from('generators')
+    .select('id,asset_code,name,manufacturer,model,serial_number,operational_status,location,standby_kva,prime_kva')
+    .order('asset_code');
+  if(error){$('#generatorList').innerHTML='';showMessage('Could not load generators: '+error.message,'error');return;}
+  const rows=data||[];
+  $('#counts').textContent=rows.length+' registered generator'+(rows.length===1?'':'s');
+  $('#generatorList').innerHTML=rows.length?rows.map(g=>{
+    const status=String(g.operational_status||'unknown').replaceAll('_',' ');
+    return '<article class="generator"><strong>'+esc(g.name)+'</strong><div class="meta">'+esc(g.asset_code)+' · '+esc([g.manufacturer,g.model].filter(Boolean).join(' '))+'</div>'+
+      '<span class="pill">'+esc(status)+'</span><div class="meta">'+esc(g.location||'Installation location not recorded')+' · Biomedical Engineering</div>'+
+      '<div class="meta">Standby: '+esc(g.standby_kva==null?'—':g.standby_kva+' kVA')+' · Prime: '+esc(g.prime_kva==null?'—':g.prime_kva+' kVA')+'</div>'+
+      '<div class="actions"><a class="button" href="./index.html#/generator/'+encodeURIComponent(g.id)+'">Open full record</a></div></article>';
+  }).join(''):'<div class="notice">No generators have been registered yet. Use “Register generator” above to add the first hospital unit.</div>';
+}
+function toNumberOrNull(v){return v===''||v==null?null:Number(v);}
+function formRow(fd){
+  const row={};
+  for(const key of ['asset_code','name','manufacturer','model','serial_number','manufacture_date','installation_date','location','fuel_type','engine_manufacturer','engine_model','engine_serial_number','alternator_manufacturer','alternator_model','controller_model','rated_voltage','operational_status','notes']){
+    const v=String(fd.get(key)||'').trim();row[key]=v===''?null:v;
+  }
+  for(const key of numericFields)row[key]=toNumberOrNull(fd.get(key));
+  row.created_by=currentSession.user.id;
+  row.updated_at=new Date().toISOString();
+  row.hour_meter_recorded_at=row.hour_meter_reading==null?null:new Date().toISOString();
+  return row;
+}
+async function init(){
+  try{
+    const {data,error}=await sb.auth.getSession();
+    if(error){showMessage('Could not check your sign-in: '+error.message,'error');return;}
+    currentSession=data&&data.session;
+    if(!currentSession){setVisible('#signedOut',true);return;}
+    $('#identity').textContent='Signed in: '+(currentSession.user.email||'Biomedical Engineering');
+    const {data:role,error:roleError}=await sb.from('app_user_roles').select('role').eq('user_id',currentSession.user.id).maybeSingle();
+    if(roleError){$('#accessText').textContent='Could not verify your hospital role: '+roleError.message;setVisible('#accessDenied',true);return;}
+    if(!role||!['admin','biomedical'].includes(role.role)){
+      $('#accessText').textContent='The signed-in account does not have the Biomedical Engineering registration role. The main Equipment Tracker account may be different.';setVisible('#accessDenied',true);return;
+    }
+    setVisible('#workspace',true);
+    await loadGenerators();
+  }catch(e){showMessage('Generator page could not start: '+(e.message||String(e)),'error');}
+}
+$('#openForm').addEventListener('click',()=>{hideMessage();setVisible('#registerPanel',true);$('#registerPanel').scrollIntoView({behavior:'smooth',block:'start'});});
+$('#cancelForm').addEventListener('click',()=>{setVisible('#registerPanel',false);$('#generatorForm').reset();hideMessage();});
+$('#generatorForm').addEventListener('submit',async e=>{
+  e.preventDefault();hideMessage();
+  const form=e.currentTarget,button=$('#saveGenerator');
+  const fd=new FormData(form);
+  if(!String(fd.get('name')||'').trim()||!String(fd.get('asset_code')||'').trim()){showMessage('Generator name and asset code are required.','error');return;}
+  button.disabled=true;button.textContent='Saving…';
+  try{
+    const row=formRow(fd);
+    const {data,error}=await sb.from('generators').insert(row).select('id,asset_code,name,asset_id,responsible_department_id').single();
+    if(error){showMessage('Generator was not saved: '+error.message,'error');return;}
+    showMessage('Generator registered successfully. Its Biomedical Engineering responsibility and canonical asset link were assigned automatically.','success');
+    form.reset();setVisible('#registerPanel',false);
+    await loadGenerators();
+    if(data&&data.id){const link=document.createElement('p');link.innerHTML='<a href="./index.html#/generator/'+encodeURIComponent(data.id)+'">Open the new generator record</a>';$('#message').appendChild(link);}
+  }catch(err){showMessage('Generator was not saved: '+(err.message||String(err)),'error');}
+  finally{button.disabled=false;button.textContent='Save generator';}
+});
+init();
+})();
+</script>
+</body>
+</html>
