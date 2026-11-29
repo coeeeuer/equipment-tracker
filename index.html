@@ -220,7 +220,7 @@ let toastTimer;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800);}
 
 /* ---------- state ---------- */
-let S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[]};
+let S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[]};
 let session=null,loaded=false,loading=false,lastSig='',dataChanged=false;
 let appRole=null,modulesReady=false,modulesError='';
 let assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};
@@ -256,7 +256,7 @@ async function loadAll(){
   if(!session||loading)return false;
   loading=true;
   try{
-    const [d,f,s,au,loc,gen,fuel,gm,gf,role]=await Promise.all([
+    const [d,f,s,au,loc,gen,fuel,gm,gf,gs,role]=await Promise.all([
       sb.from('devices').select('*').order('id'),
       sb.from('faults').select('*').order('reported_at',{ascending:false}).limit(5000),
       sb.from('services').select('*').order('service_date',{ascending:false}).limit(5000),
@@ -266,6 +266,7 @@ async function loadAll(){
       sb.from('generator_fuel_logs').select('*').order('refuelled_at',{ascending:false}).limit(2000),
       sb.from('generator_maintenance').select('*').order('service_date',{ascending:false}).limit(2000),
       sb.from('generator_faults').select('*').order('reported_at',{ascending:false}).limit(2000),
+      sb.from('generator_service_schedules').select('*').eq('active',true),
       sb.from('app_user_roles').select('role').eq('user_id',session.user.id).maybeSingle()
     ]);
     if(d.error||f.error||s.error){toast('Could not load data. Check your connection.');return false;}
@@ -273,15 +274,16 @@ async function loadAll(){
     S.faults=f.data.map(x=>({id:x.id,deviceId:x.device_id,desc:x.descr,priority:x.priority,reporter:x.reporter||'',reportedAt:x.reported_at,stage:x.stage,resolvedAt:x.resolved_at,action:x.action||'',cost:x.cost==null?'':x.cost,photoPath:x.photo_path||'',repairedBy:x.repaired_by||'',hours:x.hours_spent==null?'':x.hours_spent,parts:x.parts_used||''}));
     S.services=s.data.map(x=>({id:x.id,deviceId:x.device_id,type:x.type,date:x.service_date,notes:x.notes||'',by:x.by_name||''}));
     S.audits=au.error?[]:au.data.map(x=>({id:x.id,ward:x.ward,date:x.audit_date,expected:x.expected,found:x.found,missing:x.missing||[],unexpected:x.unexpected||[]}));
-    modulesReady=!(loc.error||gen.error||fuel.error||gm.error||gf.error||role.error);
-    modulesError=modulesReady?'':(loc.error||gen.error||fuel.error||gm.error||gf.error||role.error||{}).message||'Hospital modules database migration is not installed.';
+    modulesReady=!(loc.error||gen.error||fuel.error||gm.error||gf.error||gs.error||role.error);
+    modulesError=modulesReady?'':(loc.error||gen.error||fuel.error||gm.error||gf.error||gs.error||role.error||{}).message||'Hospital modules database migration is not installed.';
     S.locations=loc.error?[]:(loc.data||[]).map(x=>({id:x.id,departmentId:x.department_id||'',name:x.name,type:x.location_type,active:x.active,notes:x.notes||''}));
     S.generators=gen.error?[]:(gen.data||[]).map(x=>({id:x.id,assetId:x.asset_id||'',code:x.asset_code,name:x.name,manufacturer:x.manufacturer||'',model:x.model||'',serial:x.serial_number||'',manufactureDate:x.manufacture_date||'',installationDate:x.installation_date||'',location:x.location||'',fuelType:x.fuel_type||'',engineManufacturer:x.engine_manufacturer||'',engineModel:x.engine_model||'',engineSerial:x.engine_serial_number||'',alternatorManufacturer:x.alternator_manufacturer||'',alternatorModel:x.alternator_model||'',controllerModel:x.controller_model||'',standbyKva:x.standby_kva??'',standbyKw:x.standby_kw??'',primeKva:x.prime_kva??'',primeKw:x.prime_kw??'',voltage:x.rated_voltage||'',phases:x.phases??'',frequency:x.frequency_hz??'',powerFactor:x.power_factor??'',rpm:x.rated_rpm??'',standbyCurrent:x.standby_current_a??'',primeCurrent:x.prime_current_a??'',ambient:x.ambient_temperature_c??'',tank:x.fuel_tank_capacity_l??'',hours:x.hour_meter_reading??'',hoursAt:x.hour_meter_recorded_at||'',status:x.operational_status||'unknown',notes:x.notes||''}));
     S.generatorFuelLogs=fuel.error?[]:(fuel.data||[]).map(x=>({id:x.id,generatorId:x.generator_id,date:x.refuelled_at,litres:x.quantity_litres,cost:x.amount_paid_ngn??'',hours:x.hour_meter_reading??'',source:x.supplier_or_source||'',notes:x.notes||''}));
     S.generatorMaintenance=gm.error?[]:(gm.data||[]).map(x=>({id:x.id,generatorId:x.generator_id,date:x.service_date,hours:x.hour_meter_reading??'',type:x.service_type,work:x.work_performed,parts:x.parts_used||'',cost:x.cost_ngn??'',nextDate:x.next_due_date||'',nextHours:x.next_due_hours??'',by:x.performed_by||''}));
     S.generatorFaults=gf.error?[]:(gf.data||[]).map(x=>({id:x.id,generatorId:x.generator_id,date:x.reported_at,description:x.description,priority:x.priority,status:x.status,reportedBy:x.reported_by||'',resolvedAt:x.resolved_at||'',action:x.action_taken||'',repairedBy:x.repaired_by||'',cost:x.cost_ngn??''}));
+    S.generatorSchedules=gs.error?[]:(gs.data||[]).map(x=>({id:x.id,generatorId:x.generator_id,task:x.task_name,intervalHours:x.interval_hours??null,intervalMonths:x.interval_months??null,lastDate:x.last_completed_date||'',lastHours:x.last_completed_hours??null,nextDate:x.next_due_date||'',nextHours:x.next_due_hours??null}));
     appRole=role.error?null:(role.data&&role.data.role)||null;
-    const sig=JSON.stringify([S.devices,S.faults,S.services,S.audits,S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
+    const sig=JSON.stringify([S.devices,S.faults,S.services,S.audits,S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,S.generatorSchedules,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
     loaded=true;
     return true;
   }catch(e){toast('Could not reach the server. Check your connection.');return false;}
@@ -1216,13 +1218,10 @@ function generatorLogForm(g,kind){
       field('Supplier / source','source')+field('Notes','notes',{area:true}),
       async fd=>{if(Number(fd.litres)<=0){toast('Enter a quantity greater than zero');return;}const q=sb.from('generator_fuel_logs').insert({generator_id:g.id,refuelled_at:new Date(fd.date).toISOString(),quantity_litres:Number(fd.litres),amount_paid_ngn:numOrNull(fd.cost),hour_meter_reading:numOrNull(fd.hours),recorded_by:session.user.id,supplier_or_source:fd.source||null,notes:fd.notes||null});if(await run(q,'Refuelling recorded'))closeSheet();});
   }else if(kind==='maintenance'){
-    sheet('Log generator service · '+g.name,
-      '<div class="two">'+field('Service date','date',{type:'date',value:today(),required:true})+field('Hour-meter reading','hours',{type:'number',value:g.hours})+'</div>'+
-      field('Service type','type',{options:[['Routine inspection','Routine inspection'],['Preventive maintenance','Preventive maintenance'],['Oil and filter service','Oil and filter service'],['Repair','Repair'],['Load test','Load test'],['Other','Other']]})+
-      field('Work performed','work',{area:true,required:true})+field('Parts / consumables used','parts')+
-      '<div class="two">'+field('Cost (₦)','cost',{type:'number'})+field('Performed by','by')+'</div>'+
-      '<div class="two">'+field('Next service date','nextDate',{type:'date'})+field('Next service due at (hours)','nextHours',{type:'number'})+'</div>',
-      async fd=>{const q=sb.from('generator_maintenance').insert({generator_id:g.id,service_date:fd.date,hour_meter_reading:numOrNull(fd.hours),service_type:fd.type,work_performed:fd.work,parts_used:fd.parts||null,cost_ngn:numOrNull(fd.cost),next_due_date:fd.nextDate||null,next_due_hours:numOrNull(fd.nextHours),performed_by:fd.by||null,recorded_by:session.user.id});if(await run(q,'Generator service logged'))closeSheet();});
+    sheet('Complete routine maintenance · '+g.name,
+      '<div class="two">'+field('Completion date','date',{type:'date',value:today(),required:true})+field('Hour-meter reading','hours',{type:'number',value:g.hours,required:true})+'</div>'+
+      field('Performed by','by',{required:true}),
+      async fd=>{const reading=numOrNull(fd.hours);if(reading==null||reading<0){toast('Enter the hour-meter reading');return;}const q=sb.from('generator_maintenance').insert({generator_id:g.id,service_date:fd.date,hour_meter_reading:reading,service_type:'Preventive maintenance',work_performed:'Routine preventive maintenance completed',performed_by:fd.by,recorded_by:session.user.id});if(await run(q,'Routine maintenance marked completed'))closeSheet();});
   }else{
     sheet('Report generator breakdown · '+g.name,
       field('Date and time','date',{type:'datetime-local',value:new Date().toISOString().slice(0,16),required:true})+
@@ -1245,6 +1244,47 @@ function generatorFaultUpdateForm(f){
       if(await run(q,'Generator breakdown updated'))closeSheet();
     });
 }
+function generatorMaintenanceCard(g){
+  const s=S.generatorSchedules.find(x=>x.generatorId===g.id);
+  let body='';
+  if(!s) body='<div class="empty">Maintenance schedule unavailable.</div>';
+  else if(!s.nextDate&&!s.nextHours) body='<div class="empty">Maintenance baseline not set.</div>';
+  else{
+    const todayDate=new Date(today()+'T00:00:00');
+    const dueDate=s.nextDate?new Date(s.nextDate+'T00:00:00'):null;
+    const days=dueDate?Math.ceil((dueDate-todayDate)/86400000):null;
+    const hoursLeft=s.nextHours!=null&&g.hours!==''?Number(s.nextHours)-Number(g.hours):null;
+    const dateDue=days!==null&&days<=0;
+    const hoursDue=hoursLeft!==null&&hoursLeft<=0;
+    const due=dateDue||hoursDue;
+    const status=due?'Maintenance due':(days!==null&&days<=30?'Due soon':'On schedule');
+    const statusClass=due?'bad':(days!==null&&days<=30?'warn':'ok');
+    const dateText=days===null?'':(days<0?Math.abs(days)+' days overdue':days===0?'Due today':'Due in '+days+' days');
+    const hourText=hoursLeft===null?'':(hoursLeft<0?Math.abs(hoursLeft).toLocaleString()+' hours overdue':hoursLeft===0?'Due now':'Due in '+hoursLeft.toLocaleString()+' operating hours');
+    body='<div class="stat"><b>'+esc(status)+'</b><span>'+esc([dateText,hourText].filter(Boolean).join(' · ')||'Hour meter not recorded')+'</span></div>'+
+      '<dl class="kv">'+(s.nextDate?'<dt>Next service date</dt><dd>'+fmt(s.nextDate)+'</dd>':'')+(s.nextHours!=null?'<dt>Next service at</dt><dd>'+esc(s.nextHours)+' operating hours</dd>':'')+'</dl>';
+  }
+  let actions='';
+  if(canManageHospital()){
+    actions='<div class="actions">'+
+      (s&&(!s.nextDate&&!s.nextHours)?'<button class="btn" data-act="maintenanceBaseline" data-id="'+g.id+'">Set last service baseline</button>':'')+
+      '<button class="btn primary" data-act="generatorService" data-id="'+g.id+'">Mark maintenance completed</button></div>';
+  }
+  return '<div class="sec"><h2>Routine maintenance</h2>'+body+actions+'</div>';
+}
+function generatorMaintenanceBaselineForm(g){
+  if(!canManageHospital())return;
+  const s=S.generatorSchedules.find(x=>x.generatorId===g.id);
+  if(!s){toast('Maintenance schedule unavailable');return;}
+  sheet('Set maintenance baseline · '+g.name,
+    '<div class="two">'+field('Last service date','date',{type:'date',required:true})+field('Hour-meter reading at last service','hours',{type:'number',required:true})+'</div>',
+    async fd=>{const hours=numOrNull(fd.hours);if(hours==null||hours<0){toast('Enter the hour-meter reading');return;}
+      const nextDate=s.intervalMonths?new Date(new Date(fd.date+'T00:00:00').setMonth(new Date(fd.date+'T00:00:00').getMonth()+s.intervalMonths)).toISOString().slice(0,10):null;
+      const nextHours=s.intervalHours?hours+s.intervalHours:null;
+      const q=sb.from('generator_service_schedules').update({last_completed_date:fd.date,last_completed_hours:hours,next_due_date:nextDate,next_due_hours:nextHours,updated_at:new Date().toISOString()}).eq('id',s.id);
+      if(await run(q,'Maintenance baseline saved'))closeSheet();
+    });
+}
 function viewGenerator(id){
   const g=generatorById(id);
   let h='<div class="top"><a class="back" href="./generators.html">‹ Generators</a>'+(g&&canManageHospital()?'<button class="btn" data-act="editGenerator" data-id="'+g.id+'">Edit</button>':'')+'</div>';
@@ -1255,6 +1295,7 @@ function viewGenerator(id){
     ['Serial number',g.serial],['Responsible department','Biomedical Engineering'],['Installation location',g.location],['Fuel',g.fuelType],['Standby rating',g.standbyKva!==''?g.standbyKva+' kVA / '+(g.standbyKw===''?'—':g.standbyKw+' kW'):'Not recorded'],['Prime rating',g.primeKva!==''?g.primeKva+' kVA / '+(g.primeKw===''?'—':g.primeKw+' kW'):'Not recorded'],['Voltage',g.voltage],['Phase',g.phases],['Frequency',g.frequency!==''?g.frequency+' Hz':''],['Power factor',g.powerFactor],['Speed',g.rpm!==''?g.rpm+' RPM':''],['Engine', [g.engineManufacturer,g.engineModel].filter(Boolean).join(' ')],['Alternator', [g.alternatorManufacturer,g.alternatorModel].filter(Boolean).join(' ')],['Controller',g.controllerModel],['Hour meter',g.hours!==''?g.hours+' h':'Not recorded'],['Fuel tank',g.tank!==''?g.tank+' L':'Not recorded']
   ].filter(x=>x[1]!==''&&x[1]!=null).map(x=>'<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>').join('')+'</dl>'+(g.notes?'<p class="small muted">'+esc(g.notes)+'</p>':'')+'</div></div>';
   if(g.assetId)h+='<div class="actions"><button class="btn" data-act="assetLabel" data-id="'+esc(g.assetId)+'">View / print generator QR label</button></div>';
+  h+=generatorMaintenanceCard(g);
   if(canManageHospital())h+='<div class="actions"><button class="btn primary" data-act="fuelLog" data-id="'+g.id+'">Record refuelling</button><button class="btn" data-act="generatorService" data-id="'+g.id+'">Log service</button><button class="btn" data-act="generatorFault" data-id="'+g.id+'">Report breakdown</button></div>';
   h+='<div class="sec"><h2>Refuelling history <small>'+fuel.length+' entries</small></h2>';
   h+=fuel.length?'<div class="list">'+fuel.map(x=>'<div class="tag"><div class="n">'+fmt(x.date.slice(0,10))+' · '+esc(x.litres)+' L</div><div class="m">'+(x.cost!==''?'₦'+Number(x.cost).toLocaleString('en-NG')+' · ':'')+(x.hours!==''?esc(x.hours)+' hour-meter hours':'Hour meter not recorded')+'</div>'+(x.source?'<div class="d">'+esc(x.source)+'</div>':'')+'</div>').join('')+'</div>':'<div class="empty">No refuelling records yet.</div>';
