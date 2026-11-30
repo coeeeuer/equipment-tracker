@@ -868,16 +868,14 @@ function deviceHash(id,meta){const p=new URLSearchParams();if(meta&&meta.qrDept)
 function viewMore(){
   return '<h1>Account</h1><p class="sub">Signed in as '+esc(session&&session.user.email)+'</p>'+
   '<div class="list">'+
-  '<div class="tag" style="--c:var(--brand)"><div class="n">Monthly report</div><div class="m">Uptime, faults, costs and overdue servicing, ready to print for management.</div><div class="btnrow"><a class="btn primary" href="#/report">Open monthly report</a></div></div>'+
+  '<div class="tag" style="--c:var(--brand)"><div class="n">Monthly report</div><div class="m">Uptime, faults, repair costs and generator fuel and maintenance, ready to print for management.</div><div class="btnrow"><a class="btn primary" href="#/report">Open monthly report</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Wards & departments</div><div class="m">Register and manage the hospital locations used when assigning equipment.</div><div class="btnrow"><a class="btn primary" href="#/locations">Open locations</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Hospital-wide asset register</div><div class="m">Browse the canonical register with database-side search, filters and pagination.</div><div class="btnrow"><a class="btn primary" href="#/assets">Open asset register</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Generators</div><div class="m">Separate generator records, refuelling, servicing and breakdown history.</div><div class="btnrow"><a class="btn primary" href="./generators.html">Open generators</a></div></div>'+
-  '<div class="tag" style="--c:var(--brand)"><div class="n">Ward audit</div><div class="m">Walk a ward, scan every device, and see what is missing or in the wrong place.</div><div class="btnrow"><a class="btn primary" href="#/audit">'+(audit?'Continue audit':'Start an audit')+'</a></div></div>'+
-  '<div class="tag" style="--c:var(--brand)"><div class="n">Handover pack</div><div class="m">One Excel file with every device, fault, service and audit, for the next engineer or your records.</div><div class="btnrow"><button class="btn" data-act="handover">Download handover pack</button></div></div>'+
-  '<div class="tag" style="--c:var(--brand)"><div class="n">Import devices from Excel</div><div class="m">Add many devices at once from a spreadsheet instead of typing each one.</div><div class="btnrow"><a class="btn" href="#/import">Import devices</a></div></div>'+
-  '<div class="tag" style="--c:var(--brand)"><div class="n">Fault log for reports</div><div class="m">Spreadsheet of every fault with days down and cost.</div><div class="btnrow"><button class="btn" data-act="exportCsv">Download fault log (CSV)</button></div></div>'+
-  '<div class="tag" style="--c:var(--brand)"><div class="n">Full backup</div><div class="m">All devices, faults and services as one file. Keep a copy somewhere safe each month.</div><div class="btnrow"><button class="btn" data-act="exportJson">Download backup</button></div></div>'+
-  '<div class="tag" style="--c:var(--retired)"><div class="n">Data</div><div class="m">'+S.devices.length+' devices · '+S.faults.length+' faults · '+S.services.length+' services</div><div class="btnrow"><button class="btn" data-act="signout">Sign out</button></div></div></div>';
+  '<div class="tag" style="--c:var(--brand)"><div class="n">Handover pack</div><div class="m">One Excel file with all equipment, work orders, faults, generator records and the audit log, for the next engineer or your records.</div><div class="btnrow"><button class="btn" data-act="handover">Download handover pack</button></div></div>'+
+  '<div class="tag" style="--c:var(--brand)"><div class="n">Fault log for reports</div><div class="m">Spreadsheet of every equipment and generator fault with days down and cost.</div><div class="btnrow"><button class="btn" data-act="exportCsv">Download fault log (CSV)</button></div></div>'+
+  '<div class="tag" style="--c:var(--brand)"><div class="n">Full backup</div><div class="m">All hospital data (equipment, work orders, generators, audit log) as one file. Does not include user accounts or photos. Keep a copy somewhere safe each month.</div><div class="btnrow"><button class="btn" data-act="exportJson">Download backup</button></div></div>'+
+  '<div class="tag" style="--c:var(--retired)"><div class="n">Data</div><div class="m">'+(S.assetCounts?S.assetCounts.total+' equipment records':'Equipment records unavailable')+' · '+S.assetFaults.length+' open fault'+(S.assetFaults.length===1?'':'s')+' · '+S.generators.length+' generator'+(S.generators.length===1?'':'s')+'</div><div class="btnrow"><button class="btn" data-act="signout">Sign out</button></div></div></div>';
 }
 
 /* ---------- ward audit ---------- */
@@ -939,19 +937,6 @@ async function auditSave(){
 
 /* ---------- handover pack ---------- */
 function addDays(ds,n){return new Date((dayNum(ds)+Number(n))*864e5).toISOString().slice(0,10);}
-function exportHandover(){
-  if(typeof XLSX==='undefined'){toast('Export tool did not load. Check your connection and reload.');return;}
-  const wb=XLSX.utils.book_new();
-  const add=(name,rows,widths)=>{const ws=XLSX.utils.aoa_to_sheet(rows);if(widths)ws['!cols']=widths.map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,name);};
-  const total=S.faults.reduce((n,f)=>n+(f.cost===''||f.cost==null?0:Number(f.cost)),0);
-  add('Summary',[['Equipment handover pack'],['Generated',fmt(today())],['Prepared by',session&&session.user.email],[],['Active devices',S.devices.filter(d=>!d.retired).length],['Retired devices',S.devices.filter(d=>d.retired).length],['Faults logged',S.faults.length],['Open faults',S.faults.filter(f=>!f.resolvedAt).length],['Total repair cost (NGN)',total],['Services logged',S.services.length],['Audits recorded',S.audits.length],[],['Note','Fault photos are not included in this file. Keep the Supabase project and app login details safe for the next engineer.']],[28,60]);
-  add('Devices',[['ID','Name','Type','Make and model','Serial','Ward','Critical','Status','Service interval (days)','Last serviced','Next service due','Warranty ends','Vendor','Vendor phone','Replacement cost (NGN)','Repairs to date (NGN)','Faults logged']].concat(S.devices.map(d=>[d.id,d.name,d.category,d.model,d.serial,d.ward,d.critical?'Yes':'',state(d).label,d.ppmDays||'',d.ppmDays||d.baseline?lastService(d):'',d.ppmDays?addDays(lastService(d),d.ppmDays):'',d.warrantyUntil,d.vendor,d.vendorPhone,d.replacementCost,repairTotal(d),S.faults.filter(f=>f.deviceId===d.id).length])),[10,26,18,24,16,16,9,16,12,13,13,13,18,15,14,14,9]);
-  add('Faults',[['Device ID','Device','Ward','Reported','Priority','Fault','Reported by','Stage','Fixed on','Days down','Action taken','Fixed by','Hours','Parts used','Cost (NGN)']].concat(S.faults.slice().sort((a,b)=>b.reportedAt.localeCompare(a.reportedAt)).map(f=>{const d=dev(f.deviceId)||{};return [d.id,d.name,d.ward,f.reportedAt,f.priority,f.desc,f.reporter,f.stage,f.resolvedAt||'',daysOpen(f),f.action,f.repairedBy,f.hours,f.parts,f.cost];})),[10,24,14,12,9,40,16,13,12,9,36,16,7,22,12]);
-  add('Services',[['Device ID','Device','Date','Type','Notes','Done by']].concat(S.services.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>{const d=dev(x.deviceId)||{};return [d.id,d.name,x.date,x.type,x.notes,x.by];})),[10,24,12,14,40,16]);
-  add('Audits',[['Date','Ward','Expected','Found','Missing','Found elsewhere']].concat(S.audits.map(a=>[a.date,a.ward,a.expected,a.found,a.missing.map(m=>m.name).join(', '),a.unexpected.map(m=>m.name+' (from '+m.from+')').join(', ')])),[12,16,9,7,40,40]);
-  XLSX.writeFile(wb,'equipment-handover-'+today()+'.xlsx');
-  toast('Handover pack saved');
-}
 
 /* ---------- import devices ---------- */
 let importRows=[],importSkipped=[];
@@ -1042,38 +1027,77 @@ function downloadTemplate(){
 /* ---------- monthly report ---------- */
 let reportMonth='';
 function monthRange(m){const a=m.split('-').map(Number),y=a[0],mo=a[1];const last=new Date(Date.UTC(y,mo,0)).getUTCDate();return {start:y+'-'+pad(mo)+'-01',end:y+'-'+pad(mo)+'-'+pad(last),label:new Date(Date.UTC(y,mo-1,1)).toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})};}
+let reportData={month:'',ready:false,loading:false,error:'',at:0};
+async function pageAll(make){const out=[];for(let from=0;from<10000;from+=1000){const r=await make().range(from,from+999);if(r.error)throw r.error;out.push(...(r.data||[]));if(!r.data||r.data.length<1000)break;}return out;}
+const chunk=(arr,n)=>{const o=[];for(let i=0;i<arr.length;i+=n)o.push(arr.slice(i,i+n));return o;};
+async function fetchReport(){
+  if(reportData.loading||!session)return;
+  const month=reportMonth,r=monthRange(month),startISO=r.start+'T00:00:00',endISO=r.end+'T23:59:59';
+  reportData={month:month,ready:false,loading:true,error:'',at:0};
+  try{
+    const [cnt,faults,svcs,costRows,gMaint,gFuel,gFaults,depts]=await Promise.all([
+      sb.from('assets').select('id',{count:'exact',head:true}).neq('operational_status','retired'),
+      pageAll(()=>sb.from('asset_work_orders').select('id,asset_id,priority,status,reported_at,completed_at,description,action_taken,cost_ngn').eq('work_order_type','fault').neq('status','cancelled').lte('reported_at',endISO).or('completed_at.is.null,completed_at.gte.'+startISO).order('reported_at')),
+      pageAll(()=>sb.from('asset_work_orders').select('id,asset_id,work_order_type,completed_at,description').neq('work_order_type','fault').neq('status','cancelled').gte('completed_at',startISO).lte('completed_at',endISO).order('completed_at')),
+      pageAll(()=>sb.from('asset_work_orders').select('id,asset_id,cost_ngn').eq('work_order_type','fault').gt('cost_ngn',0).order('id')),
+      sb.from('generator_maintenance').select('generator_id,service_date,service_type,cost_ngn').gte('service_date',r.start).lte('service_date',r.end),
+      sb.from('generator_fuel_logs').select('generator_id,quantity_litres,amount_paid_ngn').gte('refuelled_at',startISO).lte('refuelled_at',endISO),
+      sb.from('generator_faults').select('generator_id,reported_at,resolved_at,cost_ngn,description').lte('reported_at',endISO),
+      sb.from('departments').select('id,name')
+    ]);
+    if(cnt.error)throw cnt.error;
+    [gMaint,gFuel,gFaults,depts].forEach(x=>{if(x.error)throw x.error;});
+    const costByAsset={};costRows.forEach(x=>{costByAsset[x.asset_id]=(costByAsset[x.asset_id]||0)+Number(x.cost_ngn||0);});
+    const ids=[...new Set([].concat(faults.map(x=>x.asset_id),svcs.map(x=>x.asset_id),Object.keys(costByAsset)))];
+    const assets={};
+    for(const c of chunk(ids,50)){const ar=await sb.from('assets').select('id,asset_code,name,department_id,replacement_cost,critical').in('id',c);if(ar.error)throw ar.error;(ar.data||[]).forEach(x=>{assets[x.id]=x;});}
+    const depMap={};(depts.data||[]).forEach(x=>{depMap[x.id]=x.name;});
+    reportData={month:month,ready:true,loading:false,error:'',at:Date.now(),active:cnt.count||0,faults:faults,svcs:svcs,costByAsset:costByAsset,assets:assets,depts:depMap,gMaint:gMaint.data||[],gFuel:gFuel.data||[],gFaults:gFaults.data||[]};
+  }catch(e){reportData={month:month,ready:false,loading:false,error:'The monthly report could not be loaded. Check the connection and try again.',at:0};}
+  if((location.hash||'').indexOf('#/report')===0)render();
+}
 function viewReport(){
   if(!reportMonth)reportMonth=today().slice(0,7);
   const r=monthRange(reportMonth),a=dayNum(r.start),b=dayNum(r.end),t=dayNum(today());
-  const act=S.devices.filter(d=>!d.retired);
   let h='<div class="top noprint"><a class="back" href="#/more">‹ Account</a><button class="btn" data-act="print">Print or save PDF</button></div>';
   h+='<div class="rhead"><h1>Equipment report: '+esc(r.label)+'</h1><div>Prepared '+fmt(today())+'</div></div>';
   h+='<h1 class="noprint">Monthly report</h1><label class="f noprint">Month<input id="rm" type="month" value="'+esc(reportMonth)+'"></label>';
-  if(!act.length)return h+'<div class="empty" style="margin-top:14px">No active devices yet.</div>';
-  const dt={};let down=0;
-  act.forEach(d=>{const set=new Set();S.faults.forEach(f=>{if(f.deviceId!==d.id)return;const x=Math.max(dayNum(f.reportedAt),a),y=Math.min(f.resolvedAt?dayNum(f.resolvedAt):t,b);for(let i=x;i<=y;i++)set.add(i);});dt[d.id]=set.size;down+=set.size;});
+  if(reportData.error&&reportData.month===reportMonth)return h+'<div class="fault" style="margin-top:14px"><b>Report could not be loaded</b><p>'+esc(reportData.error)+'</p><div class="btnrow"><button class="btn" data-act="retryReport">Try again</button></div></div>';
+  if(reportData.loading)return h+'<p class="sub">Loading report...</p>';
+  if(reportData.month!==reportMonth||!reportData.ready||Date.now()-reportData.at>60000){fetchReport();return h+'<p class="sub">Loading report...</p>';}
+  const D=reportData,act=D.active,dayOf=x=>dayNum(String(x).slice(0,10));
+  const A=id=>D.assets[id]||{name:'(unknown equipment)',asset_code:'',department_id:null,replacement_cost:null};
+  const dn=id=>D.depts[A(id).department_id]||'';
+  const dt={};let down=0;const byAsset={};
+  D.faults.forEach(f=>{(byAsset[f.asset_id]=byAsset[f.asset_id]||[]).push(f);});
+  Object.keys(byAsset).forEach(id=>{const set=new Set();byAsset[id].forEach(f=>{const x=Math.max(dayOf(f.reported_at),a),y=Math.min(f.completed_at?dayOf(f.completed_at):t,b);for(let i=x;i<=y;i++)set.add(i);});dt[id]=set.size;down+=set.size;});
   const elapsed=Math.max(1,Math.min(b,t)-a+1);
-  const up=Math.max(0,Math.round(100*(1-down/(act.length*elapsed))));
-  const inM=x=>x&&dayNum(x)>=a&&dayNum(x)<=b;
-  const reported=S.faults.filter(f=>inM(f.reportedAt)).sort((x,y)=>x.reportedAt.localeCompare(y.reportedAt));
-  const fixed=S.faults.filter(f=>inM(f.resolvedAt));
-  const stillOpen=S.faults.filter(f=>dayNum(f.reportedAt)<=b&&(!f.resolvedAt||dayNum(f.resolvedAt)>b));
-  const avg=fixed.length?(fixed.reduce((n,f)=>n+daysOpen(f),0)/fixed.length):0;
-  const cost=fixed.reduce((n,f)=>n+(f.cost===''||f.cost==null?0:Number(f.cost)),0);
-  const svc=S.services.filter(x=>inM(x.date));
-  const top=act.filter(d=>dt[d.id]>0).sort((x,y)=>dt[y.id]-dt[x.id]).slice(0,5);
-  const overdue=act.filter(d=>{const di=dueIn(d);return di!==null&&di<0;}).sort((x,y)=>dueIn(x)-dueIn(y));
-  h+='<div class="stats"><div class="stat"><b>'+up+'%</b><span>Equipment uptime</span></div><div class="stat"><b>'+act.length+'</b><span>Active devices</span></div><div class="stat"><b>'+reported.length+'</b><span>Faults reported</span></div><div class="stat"><b>'+fixed.length+'</b><span>Faults fixed</span></div><div class="stat"><b>'+(fixed.length?avg.toFixed(1):'-')+'</b><span>Average days to fix</span></div><div class="stat"><b>'+naira(cost)+'</b><span>Repair cost</span></div><div class="stat"><b>'+svc.length+'</b><span>Services logged</span></div><div class="stat"><b>'+stillOpen.length+'</b><span>Still open at month end</span></div></div>';
+  const up=act>0?Math.max(0,Math.round(100*(1-down/(act*elapsed)))):null;
+  const inM=x=>x&&dayOf(x)>=a&&dayOf(x)<=b;
+  const daysFor=f=>Math.max(0,(f.completed_at?dayOf(f.completed_at):t)-dayOf(f.reported_at));
+  const reported=D.faults.filter(f=>inM(f.reported_at));
+  const fixed=D.faults.filter(f=>inM(f.completed_at));
+  const avg=fixed.length?fixed.reduce((n,f)=>n+daysFor(f),0)/fixed.length:0;
+  const cost=fixed.reduce((n,f)=>n+(f.cost_ngn==null?0:Number(f.cost_ngn)),0);
+  const top=Object.keys(dt).filter(id=>dt[id]>0).sort((x,y)=>dt[y]-dt[x]).slice(0,5);
+  h+='<div class="stats"><div class="stat"><b>'+(up==null?'-':up+'%')+'</b><span>Equipment uptime</span></div><div class="stat"><b>'+act+'</b><span>Active equipment</span></div><div class="stat"><b>'+reported.length+'</b><span>Faults reported</span></div><div class="stat"><b>'+fixed.length+'</b><span>Faults fixed</span></div><div class="stat"><b>'+(fixed.length?avg.toFixed(1):'-')+'</b><span>Avg days to fix</span></div><div class="stat"><b>'+(naira(cost)||'₦0')+'</b><span>Repair cost</span></div></div>';
   h+='<div class="sec"><h2>Most downtime</h2>';
-  h+=top.length?'<div class="tbl"><table><tr><th>Device</th><th>Ward</th><th>Days down</th></tr>'+top.map(d=>'<tr><td>'+esc(d.name)+' <span class="muted">'+esc(d.id)+'</span></td><td>'+esc(d.ward)+'</td><td>'+dt[d.id]+'</td></tr>').join('')+'</table></div>':'<div class="empty">No downtime this month.</div>';
+  h+=top.length?'<div class="tbl"><table><tr><th>Equipment</th><th>Department</th><th>Days down</th></tr>'+top.map(id=>'<tr><td>'+esc(A(id).name)+' <span class="muted">'+esc(A(id).asset_code)+'</span></td><td>'+esc(dn(id))+'</td><td>'+dt[id]+'</td></tr>').join('')+'</table></div>':'<div class="empty">No downtime this month.</div>';
   h+='</div><div class="sec"><h2>Faults reported</h2>';
-  h+=reported.length?'<div class="tbl"><table><tr><th>Date</th><th>Device</th><th>Fault</th><th>Days down</th><th>Cost</th></tr>'+reported.map(f=>{const d=dev(f.deviceId)||{name:'(deleted)',ward:''};return '<tr><td>'+fmt(f.reportedAt)+'</td><td>'+esc(d.name)+'<br><span class="muted">'+esc(d.ward)+'</span></td><td>'+esc(f.desc)+(f.action?'<br><span class="muted">Fix: '+esc(f.action)+'</span>':'')+'</td><td>'+daysOpen(f)+(f.resolvedAt?'':' (open)')+'</td><td>'+(f.cost===''||f.cost==null?'-':naira(f.cost))+'</td></tr>';}).join('')+'</table></div>':'<div class="empty">No faults reported this month.</div>';
-  const rv=act.filter(d=>replaceFlag(d));
+  h+=reported.length?'<div class="tbl"><table><tr><th>Date</th><th>Equipment</th><th>Fault</th><th>Days down</th><th>Cost</th></tr>'+reported.map(f=>'<tr><td>'+fmt(String(f.reported_at).slice(0,10))+'</td><td>'+esc(A(f.asset_id).name)+'<br><span class="muted">'+esc(dn(f.asset_id))+'</span></td><td>'+esc(f.description)+(f.action_taken?'<br><span class="muted">Action: '+esc(f.action_taken)+'</span>':'')+'</td><td>'+daysFor(f)+(f.completed_at?'':' (open)')+'</td><td>'+esc(naira(f.cost_ngn))+'</td></tr>').join('')+'</table></div>':'<div class="empty">No faults reported this month.</div>';
+  h+='</div><div class="sec"><h2>Servicing and other work completed</h2>';
+  h+=D.svcs.length?'<div class="tbl"><table><tr><th>Date</th><th>Equipment</th><th>Work</th></tr>'+D.svcs.slice(0,30).map(x=>'<tr><td>'+fmt(String(x.completed_at).slice(0,10))+'</td><td>'+esc(A(x.asset_id).name)+'<br><span class="muted">'+esc(dn(x.asset_id))+'</span></td><td>'+esc(String(x.work_order_type||'').replace(/_/g,' '))+(x.description?': '+esc(x.description):'')+'</td></tr>').join('')+'</table></div>'+(D.svcs.length>30?'<p class="small muted">Showing 30 of '+D.svcs.length+'.</p>':''):'<div class="empty">No servicing recorded this month.</div>';
+  const rv=Object.keys(D.costByAsset).filter(id=>{const rc=Number(A(id).replacement_cost);return rc>0&&D.costByAsset[id]>=0.5*rc;});
   h+='</div><div class="sec"><h2>Repair or replace review</h2>';
-  h+=rv.length?'<div class="tbl"><table><tr><th>Device</th><th>Ward</th><th>Repairs to date</th><th>Replacement cost</th></tr>'+rv.map(d=>{const rf=replaceFlag(d);return '<tr><td>'+esc(d.name)+' <span class="muted">'+esc(d.id)+'</span></td><td>'+esc(d.ward)+'</td><td>'+naira(rf.total)+' ('+rf.pct+'%)</td><td>'+naira(rf.rc)+'</td></tr>';}).join('')+'</table></div>':'<div class="empty">No device has used up half its replacement cost.</div>';
-  h+='</div><div class="sec"><h2>Services overdue now</h2>';
-  h+=overdue.length?'<div class="tbl"><table><tr><th>Device</th><th>Ward</th><th>Overdue by</th></tr>'+overdue.map(d=>'<tr><td>'+esc(d.name)+' <span class="muted">'+esc(d.id)+'</span></td><td>'+esc(d.ward)+'</td><td>'+(-dueIn(d))+' days</td></tr>').join('')+'</table></div>':'<div class="empty">Nothing overdue.</div>';
-  h+='</div>';
+  h+=rv.length?'<div class="tbl"><table><tr><th>Equipment</th><th>Department</th><th>Repairs to date</th><th>Replacement cost</th></tr>'+rv.map(id=>{const rc=Number(A(id).replacement_cost);return '<tr><td>'+esc(A(id).name)+' <span class="muted">'+esc(A(id).asset_code)+'</span></td><td>'+esc(dn(id))+'</td><td>'+naira(D.costByAsset[id])+' ('+Math.round(100*D.costByAsset[id]/rc)+'%)</td><td>'+naira(rc)+'</td></tr>';}).join('')+'</table></div>':'<div class="empty">No equipment has reached half its replacement cost in repairs.</div>';
+  if(S.generators.length){
+    h+='</div><div class="sec"><h2>Generators</h2><div class="tbl"><table><tr><th>Generator</th><th>Fuel</th><th>Services</th><th>Faults</th><th>Maintenance now</th></tr>'+S.generators.map(g=>{
+      const fu=D.gFuel.filter(x=>x.generator_id===g.id),litres=fu.reduce((n,x)=>n+Number(x.quantity_litres||0),0),paid=fu.reduce((n,x)=>n+Number(x.amount_paid_ngn||0),0);
+      const sv=D.gMaint.filter(x=>x.generator_id===g.id).length,fl=D.gFaults.filter(x=>x.generator_id===g.id&&inM(x.reported_at)).length,st=generatorScheduleState(g);
+      return '<tr><td>'+esc(g.name)+'<br><span class="muted">GEN-'+esc(g.code)+'</span></td><td>'+litres.toLocaleString()+' L'+(paid?'<br><span class="muted">'+esc(naira(paid))+'</span>':'')+'</td><td>'+sv+'</td><td>'+fl+'</td><td>'+esc(st.text)+'</td></tr>';
+    }).join('')+'</table></div>';
+  }
+  h+='</div><div class="sec"><h2>Servicing due now</h2><div class="empty">Service schedules are set up for generators only. Other equipment has no service schedule in the register yet.</div></div>';
   return h;
 }
 
@@ -1199,10 +1223,67 @@ function saveFile(name,text,type){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);toast('Saved '+name);
 }
 function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-function exportCsv(){
-  const rows=[['Device ID','Device','Ward','Reported','Priority','Fault','Reported by','Stage','Fixed on','Days down','Action taken','Fixed by','Hours spent','Parts used','Cost (NGN)']];
-  S.faults.slice().sort((a,b)=>b.reportedAt.localeCompare(a.reportedAt)).forEach(f=>{const d=dev(f.deviceId)||{};rows.push([d.id,d.name,d.ward,f.reportedAt,f.priority,f.desc,f.reporter,f.stage,f.resolvedAt||'',daysOpen(f),f.action,f.repairedBy,f.hours,f.parts,f.cost]);});
-  saveFile('fault-log-'+today()+'.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
+async function fetchEverything(){
+  const T={};
+  const pull=async(name,make)=>{T[name]=await pageAll(make);};
+  await Promise.all([
+    pull('assets',()=>sb.from('assets').select('*').order('asset_code')),
+    pull('asset_work_orders',()=>sb.from('asset_work_orders').select('*').order('reported_at')),
+    pull('asset_audit_logs',()=>sb.from('asset_audit_logs').select('*').order('id')),
+    pull('departments',()=>sb.from('departments').select('*').order('name')),
+    pull('hospital_locations',()=>sb.from('hospital_locations').select('*').order('name')),
+    pull('asset_categories',()=>sb.from('asset_categories').select('*').order('name')),
+    pull('generators',()=>sb.from('generators').select('*').order('asset_code')),
+    pull('generator_fuel_logs',()=>sb.from('generator_fuel_logs').select('*').order('refuelled_at')),
+    pull('generator_maintenance',()=>sb.from('generator_maintenance').select('*').order('service_date')),
+    pull('generator_faults',()=>sb.from('generator_faults').select('*').order('reported_at')),
+    pull('generator_service_schedules',()=>sb.from('generator_service_schedules').select('*').order('created_at'))
+  ]);
+  return T;
+}
+const exportMaps=T=>{const dep={},ast={},gen={};T.departments.forEach(x=>{dep[x.id]=x.name;});T.assets.forEach(x=>{ast[x.id]=x;});T.generators.forEach(x=>{gen[x.id]=x;});return {dep,ast,gen};};
+async function exportBackup(){
+  try{
+    toast('Preparing backup...');
+    const T=await fetchEverything();
+    const legacy={};['devices','faults','services','audits'].forEach(k=>{if(S[k]&&S[k].length)legacy[k]=S[k];});
+    saveFile('hospital-backup-'+today()+'.json',JSON.stringify({exportedAt:new Date().toISOString(),exportedBy:session&&session.user.email,tables:T,legacy:legacy},null,2),'application/json');
+    toast('Backup saved: '+T.assets.length+' equipment records, '+T.asset_work_orders.length+' work orders');
+  }catch(e){toast('Backup failed. Check the connection and try again.');}
+}
+async function exportHandover(){
+  if(typeof XLSX==='undefined'){toast('Export tool did not load. Check your connection and reload.');return;}
+  try{
+    toast('Preparing handover pack...');
+    const T=await fetchEverything(),M=exportMaps(T);
+    const wb=XLSX.utils.book_new();
+    const add=(name,rows,widths)=>{const ws=XLSX.utils.aoa_to_sheet(rows);if(widths)ws['!cols']=widths.map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,name);};
+    const cat={};T.asset_categories.forEach(x=>{cat[x.id]=x.name;});
+    const faults=T.asset_work_orders.filter(w=>w.work_order_type==='fault');
+    add('Summary',[['Hospital equipment handover pack'],['Generated',fmt(today())],['Prepared by',session&&session.user.email],[],['Equipment records',T.assets.length],['Work orders',T.asset_work_orders.length],['Faults logged',faults.length],['Generators',T.generators.length],['Audit log entries',T.asset_audit_logs.length]],[24,30]);
+    add('Equipment',[['Code','Name','Kind','Category','Manufacturer','Model','Serial','Department','Status','Condition','Critical','Acquired','Purchase cost (NGN)','Replacement cost (NGN)','Warranty ends','Vendor','Vendor phone','Notes']].concat(T.assets.map(x=>[x.asset_code,x.name,x.asset_kind,cat[x.category_id]||'',x.manufacturer,x.model,x.serial_number,M.dep[x.department_id]||'',x.operational_status,x.physical_condition,x.critical?'Yes':'No',x.acquisition_date,x.purchase_cost,x.replacement_cost,x.warranty_until,x.vendor,x.vendor_phone,x.notes])),[12,26,14,16,16,16,16,22,14,12,8,12,14,14,12,16,14,30]);
+    add('Work orders',[['Equipment code','Equipment','Type','Priority','Status','Reported','Completed','Description','Action taken','Parts used','Performed by','Vendor','Cost (NGN)','Reported by']].concat(T.asset_work_orders.map(w=>{const a=M.ast[w.asset_id]||{};return [a.asset_code,a.name,w.work_order_type,w.priority,w.status,String(w.reported_at||'').slice(0,10),String(w.completed_at||'').slice(0,10),w.description,w.action_taken,w.parts_used,w.performed_by,w.vendor,w.cost_ngn,w.reporter_name];})),[12,24,14,10,14,12,12,40,30,20,16,16,12,16]);
+    add('Generators',[['Code','Name','Model','Serial','Status','Hour meter','Fuel type']].concat(T.generators.map(g=>['GEN-'+g.asset_code,g.name,g.model,g.serial_number,g.operational_status,g.hour_meter_reading,g.fuel_type])),[10,34,14,22,14,12,12]);
+    add('Generator fuel',[['Generator','Date','Litres','Paid (NGN)','Hour meter','Source']].concat(T.generator_fuel_logs.map(x=>[(M.gen[x.generator_id]||{}).name,String(x.refuelled_at||'').slice(0,10),x.quantity_litres,x.amount_paid_ngn,x.hour_meter_reading,x.supplier_or_source])),[30,12,10,12,12,22]);
+    add('Generator maintenance',[['Generator','Date','Type','Hour meter','Work done','Parts','Cost (NGN)','Done by','Next due date','Next due hours']].concat(T.generator_maintenance.map(x=>[(M.gen[x.generator_id]||{}).name,x.service_date,x.service_type,x.hour_meter_reading,x.work_performed,x.parts_used,x.cost_ngn,x.performed_by,x.next_due_date,x.next_due_hours])),[30,12,18,12,40,20,12,16,14,14]);
+    add('Generator faults',[['Generator','Reported','Priority','Status','Fault','Reported by','Resolved','Action taken','Fixed by','Cost (NGN)']].concat(T.generator_faults.map(x=>[(M.gen[x.generator_id]||{}).name,String(x.reported_at||'').slice(0,10),x.priority,x.status,x.description,x.reported_by,String(x.resolved_at||'').slice(0,10),x.action_taken,x.repaired_by,x.cost_ngn])),[30,12,10,12,40,16,12,30,16,12]);
+    add('Audit log',[['When','Equipment code','Action']].concat(T.asset_audit_logs.map(x=>[String(x.created_at||'').slice(0,16).replace('T',' '),(M.ast[x.asset_id]||{}).asset_code,x.action])),[18,14,30]);
+    XLSX.writeFile(wb,'hospital-handover-'+today()+'.xlsx');
+    toast('Handover pack saved');
+  }catch(e){toast('Handover pack failed. Check the connection and try again.');}
+}
+async function exportCsv(){
+  try{
+    toast('Preparing fault log...');
+    const T=await fetchEverything(),M=exportMaps(T);
+    const rows=[['Type','Code','Equipment','Department','Reported','Priority','Fault','Reported by','Status','Completed on','Days down','Action taken','Fixed by','Cost (NGN)']];
+    const dd=(rep,done)=>Math.max(0,(done?dayNum(String(done).slice(0,10)):dayNum(today()))-dayNum(String(rep).slice(0,10)));
+    T.asset_work_orders.filter(w=>w.work_order_type==='fault').forEach(w=>{const a=M.ast[w.asset_id]||{};rows.push(['Equipment',a.asset_code,a.name,M.dep[a.department_id]||'',String(w.reported_at).slice(0,10),w.priority,w.description,w.reporter_name,w.status,String(w.completed_at||'').slice(0,10),dd(w.reported_at,w.completed_at),w.action_taken,w.performed_by,w.cost_ngn]);});
+    T.generator_faults.forEach(f=>{const g=M.gen[f.generator_id]||{};rows.push(['Generator','GEN-'+(g.asset_code||''),g.name,'Biomedical Engineering',String(f.reported_at).slice(0,10),f.priority,f.description,f.reported_by,f.status,String(f.resolved_at||'').slice(0,10),dd(f.reported_at,f.resolved_at),f.action_taken,f.repaired_by,f.cost_ngn]);});
+    const head=rows.shift();rows.sort((x,y)=>String(y[4]).localeCompare(String(x[4])));rows.unshift(head);
+    saveFile('fault-log-'+today()+'.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
+    toast('Fault log saved');
+  }catch(e){toast('Fault log failed. Check the connection and try again.');}
 }
 
 
@@ -1219,7 +1300,7 @@ function viewLocations(){
   const active=S.locations.filter(x=>x.active),inactive=S.locations.filter(x=>!x.active);
   h+='<div class="stats"><div class="stat"><b>'+active.length+'</b><span>Active locations</span></div><div class="stat"><b>'+inactive.length+'</b><span>Inactive locations</span></div></div>';
   h+='<div class="sec"><h2>Active locations</h2>';
-  h+=active.length?'<div class="list">'+active.map(x=>'<div class="tag" style="--c:var(--brand)"><div class="t"><div><div class="n">'+esc(x.name)+'</div><div class="m">'+(x.type==='ward'?'Ward':'Department')+' · '+S.devices.filter(d=>d.ward===x.name).length+' equipment records</div></div><span class="pill ok">Active</span></div>'+(x.notes?'<div class="d">'+esc(x.notes)+'</div>':'')+(canManageHospital()?'<div class="btnrow"><button class="btn" data-act="editLocation" data-id="'+x.id+'">Edit</button><button class="btn" data-act="deactivateLocation" data-id="'+x.id+'">Deactivate</button></div>':'')+'</div>').join('')+'</div>':'<div class="empty">No active locations.</div>';
+  h+=active.length?'<div class="list">'+active.map(x=>'<div class="tag" style="--c:var(--brand)"><div class="t"><div><div class="n">'+esc(x.name)+'</div><div class="m">'+(x.type==='ward'?'Ward':'Department')+'</div></div><span class="pill ok">Active</span></div>'+(x.notes?'<div class="d">'+esc(x.notes)+'</div>':'')+(canManageHospital()?'<div class="btnrow"><button class="btn" data-act="editLocation" data-id="'+x.id+'">Edit</button><button class="btn" data-act="deactivateLocation" data-id="'+x.id+'">Deactivate</button></div>':'')+'</div>').join('')+'</div>':'<div class="empty">No active locations.</div>';
   if(inactive.length)h+='<div class="sec"><h2>Inactive locations</h2><div class="list">'+inactive.map(x=>'<div class="tag" style="--c:var(--retired)"><div class="n">'+esc(x.name)+'</div><div class="m">'+(x.type==='ward'?'Ward':'Department')+'</div>'+(canManageHospital()?'<div class="btnrow"><button class="btn" data-act="activateLocation" data-id="'+x.id+'">Reactivate</button></div>':'')+'</div>').join('')+'</div>';
   return h;
 }
@@ -1412,7 +1493,7 @@ function render(){
   document.querySelectorAll('nav.bar a').forEach(a=>{if(a.dataset.nav===nav)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   if(p[0]==='scan'||(p[0]==='audit'&&audit&&audit.stage==='scan')){if(p[0]==='audit')scanCb=auditMark;startScan();const sh=$('#shot');if(sh)sh.addEventListener('change',e=>{const f=e.target.files[0];if(f)decodePhoto(f);e.target.value='';});}
   const imf=$('#impFile');if(imf)imf.addEventListener('change',e=>{const f=e.target.files[0];if(f)readImportFile(f);});
-  const rm=$('#rm');if(rm)rm.addEventListener('change',e=>{if(e.target.value){reportMonth=e.target.value;render();}});
+  const rm=$('#rm');if(rm)rm.addEventListener('change',e=>{if(e.target.value){reportMonth=e.target.value;reportData.error='';render();}});
   const qEl=$('#q');if(qEl)qEl.addEventListener('input',e=>{devQuery=e.target.value;const pos=e.target.selectionStart;render();const n=$('#q');if(n){n.focus();n.setSelectionRange(pos,pos);}});
   const assetStatus=$('#assetStatus'),assetDepartment=$('#assetDepartment'),assetCategory=$('#assetCategory'),assetPageSize=$('#assetPageSize');
   [assetStatus,assetDepartment,assetCategory,assetPageSize].forEach(el=>{if(el)el.addEventListener('change',()=>{if(el===assetStatus)assetRegister.status=el.value;else if(el===assetDepartment)assetRegister.department=el.value;else if(el===assetCategory)assetRegister.category=el.value;else assetRegister.pageSize=Number(el.value);assetRegister.page=0;assetRegister.ready=false;render();});});
@@ -1475,7 +1556,7 @@ document.addEventListener('click',async e=>{
       sheet('Which device?','<label class="f">Device<select name="id">'+act.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.id)+' · '+esc(d.name)+' · '+esc(d.ward)+'</option>').join('')+'</select></label>',fd=>{closeSheet();faultForm(dev(fd.id));},'Next');break;}
     case 'shot':$('#shot').click();break;
     case 'photo':showPhoto(t.dataset.path);break;
-    case 'handover':exportHandover();break;
+    case 'handover':await exportHandover();break;
     case 'auditStart':audit={ward:$('#auditWard').value,found:[],extra:[],stage:'scan'};saveAudit();render();break;
     case 'auditToggle':{const i=audit.found.indexOf(id);if(i>=0)audit.found.splice(i,1);else audit.found.push(id);saveAudit();const el=$('#auditLists');if(el)el.innerHTML=auditListsHtml();break;}
     case 'auditFinish':audit.stage='summary';saveAudit();render();break;
@@ -1488,8 +1569,9 @@ document.addEventListener('click',async e=>{
     case 'doImport':doImport();break;
     case 'manualGo':{const pid=parseId(($('#manual').value||'').trim());if(pid)location.hash='#/d/'+pid;else toast('Enter an ID like EQ-0001');break;}
     case 'auditManual':{const pid=parseId(($('#manual').value||'').trim());if(pid){auditMark(pid);$('#manual').value='';}else toast('Enter an ID like EQ-0001');break;}
-    case 'exportJson':saveFile('equipment-backup-'+today()+'.json',JSON.stringify(S,null,2),'application/json');break;
-    case 'exportCsv':exportCsv();break;
+    case 'exportJson':await exportBackup();break;
+    case 'retryReport':reportData={month:'',ready:false,loading:false,error:'',at:0};render();break;
+    case 'exportCsv':await exportCsv();break;
     case 'signout':await sb.auth.signOut();break;
     case 'again':location.hash='#/r/'+id;renderPublic(id);break;
   }
