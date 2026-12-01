@@ -7,13 +7,8 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F5E6B">
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-<script>window.jsQR||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"><\/script>')</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="./vendor/supabase.js"></script>
+<script src="./vendor/qrcode.js" defer></script>
 <style>
 :root{
   --bg:#EDF1F0;--surface:#FFFFFF;--ink:#12262B;--muted:#5D7176;--line:#D3DDDB;
@@ -34,7 +29,7 @@
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;min-height:100vh}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;min-height:100vh}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
@@ -110,8 +105,10 @@ dl.kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
 
 /* nav */
 nav.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:20}
-nav.bar .in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:640px}
-nav.bar a{font-size:11px;padding-left:2px;padding-right:2px}
+nav.bar .in{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;max-width:640px}
+nav.bar a{font-size:10.5px;padding-left:1px;padding-right:1px;position:relative}
+nav.bar a .badge{position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--bad);color:#fff;font-size:10.5px;font-weight:700;line-height:17px;text-align:center}
+nav.bar a .badge[hidden]{display:none}
 nav.bar a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 9px;font-size:12.5px;font-weight:600;color:var(--muted);min-height:56px}
 nav.bar a svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav.bar a[aria-current="page"]{color:var(--brand)}
@@ -192,8 +189,9 @@ label.f textarea{min-height:84px;resize:vertical}
   <div class="in">
     <a href="#/" data-nav="today"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Today</a>
     <a href="#/assets" data-nav="devices"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Equipment</a>
+    <a href="#/faults" data-nav="faults" aria-label="Faults"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.5"/></svg>Faults<span class="badge" id="faultBadge" hidden>0</span></a>
     <a href="#/scan" class="scan" data-nav="scan"><span class="disc"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg></span>Scan</a>
-    <a href="./generators.html?open=1" data-nav="generators" aria-label="Generator management"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7l0-7z"/></svg>Generators</a>
+    <a href="#/generators" data-nav="generators" aria-label="Generators"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7l0-7z"/></svg>Generators</a>
     <a href="#/more" data-nav="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</a>
   </div>
 </nav>
@@ -207,6 +205,14 @@ label.f textarea{min-height:84px;resize:vertical}
 const SB_URL='https://kqayyuanjcbgopffbemt.supabase.co';
 const SB_KEY='sb_publishable_wwOwc97yqc1igaUZ5JphFw_976_93XO';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const libs={};
+function loadLib(name,src,test){
+  if(test())return Promise.resolve();
+  if(!libs[name])libs[name]=new Promise((ok,bad)=>{const el=document.createElement('script');el.src=src;el.onload=()=>ok();el.onerror=()=>{libs[name]=null;bad(new Error('Could not load '+name));};document.head.appendChild(el);});
+  return libs[name];
+}
+const ensureJsQr=()=>loadLib('jsqr','./vendor/jsQR.js',()=>typeof jsQR==='function');
+const ensureXlsx=()=>loadLib('xlsx','./vendor/xlsx.full.min.js',()=>typeof XLSX!=='undefined');
 
 /* ---------- helpers ---------- */
 const $=(s,r)=>(r||document).querySelector(s);
@@ -220,34 +226,18 @@ let toastTimer;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800);}
 
 /* ---------- state ---------- */
-let S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsError:'',assetCounts:null,assetRecent:[]};
+function freshState(){return {locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsFixed:[],assetFaultsError:'',assetCounts:null,assetRecent:[]};}
+let S=freshState();
+const CACHE_KEY='eq-cache-v2';
+function saveCache(){try{localStorage.setItem(CACHE_KEY,JSON.stringify({u:session.user.id,at:Date.now(),role:appRole,mr:modulesReady,S:{locations:S.locations,generators:S.generators,generatorFuelLogs:S.generatorFuelLogs,generatorMaintenance:S.generatorMaintenance,generatorFaults:S.generatorFaults,generatorSchedules:S.generatorSchedules,assetFaults:S.assetFaults,assetFaultsFixed:S.assetFaultsFixed,assetCounts:S.assetCounts,assetRecent:S.assetRecent}}));}catch(e){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(!c||!session||c.u!==session.user.id||Date.now()-c.at>7*864e5)return false;Object.assign(S,c.S);appRole=c.role;modulesReady=!!c.mr;return true;}catch(e){return false;}}
+function clearCache(){try{localStorage.removeItem(CACHE_KEY);}catch(e){}}
 let session=null,loaded=false,loading=false,lastSig='',dataChanged=false;
 let appRole=null,modulesReady=false,modulesError='';
 let assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};
 let assetDetail={id:'',loading:false,data:null,department:'',location:'',workOrders:[],error:''};
 const canManageHospital=()=>appRole==='admin'||appRole==='biomedical';
 const canAdminHospital=()=>appRole==='admin';
-const dev=id=>S.devices.find(d=>d.id===id);
-const openFault=d=>S.faults.find(f=>f.deviceId===d.id&&!f.resolvedAt);
-function lastService(d){let best=d.baseline||d.added;S.services.forEach(s=>{if(s.deviceId===d.id&&s.date>best)best=s.date;});return best;}
-function dueIn(d){if(!d.ppmDays||d.retired)return null;return dayNum(lastService(d))+Number(d.ppmDays)-dayNum(today());}
-function state(d){
-  if(d.retired)return {k:'retired',label:'Retired',c:'var(--retired)'};
-  if(openFault(d))return {k:'down',label:'Down',c:'var(--bad)'};
-  const di=dueIn(d);
-  if(di!==null&&di<0)return {k:'due',label:'Service overdue',c:'var(--warn)'};
-  return {k:'ok',label:'Working',c:'var(--ok)'};
-}
-function uptime30(){
-  const act=S.devices.filter(d=>!d.retired);if(!act.length)return null;
-  const end=dayNum(today()),start=end-29;let down=0;
-  act.forEach(d=>{const set=new Set();S.faults.forEach(f=>{if(f.deviceId!==d.id)return;
-    const a=Math.max(dayNum(f.reportedAt),start),b=Math.min(f.resolvedAt?dayNum(f.resolvedAt):end,end);
-    for(let i=a;i<=b;i++)set.add(i);});down+=set.size;});
-  return Math.max(0,Math.round(100*(1-down/(act.length*30))));
-}
-const repairTotal=d=>S.faults.filter(f=>f.deviceId===d.id&&f.resolvedAt&&f.cost!==''&&f.cost!=null).reduce((n,f)=>n+Number(f.cost),0);
-function replaceFlag(d){const rc=Number(d.replacementCost);if(!rc||d.retired)return null;const t=repairTotal(d);return t>=0.5*rc?{total:t,pct:Math.round(100*t/rc),rc:rc}:null;}
 const daysOpen=f=>Math.max(0,(f.resolvedAt?dayNum(f.resolvedAt):dayNum(today()))-dayNum(f.reportedAt));
 const intervalLabel=n=>({30:'Every month',90:'Every 3 months',180:'Every 6 months',365:'Every year'}[n]||(n?'Every '+n+' days':'No schedule'));
 
@@ -256,24 +246,22 @@ async function loadAll(){
   if(!session||loading)return false;
   loading=true;
   try{
-    const [d,f,s,au,loc,gen,fuel,gm,gf,gs,role]=await Promise.all([
-      sb.from('devices').select('*').order('id'),
-      sb.from('faults').select('*').order('reported_at',{ascending:false}).limit(5000),
-      sb.from('services').select('*').order('service_date',{ascending:false}).limit(5000),
-      sb.from('audits').select('*').order('audit_date',{ascending:false}).limit(100),
+    const since=new Date(Date.now()-30*864e5).toISOString();
+    const [loc,gen,fuel,gm,gf,gs,role,wo,deps,cT,cS,cD,rc]=await Promise.all([
       sb.from('hospital_locations').select('*').order('name'),
       sb.from('generators').select('*').order('asset_code'),
-      sb.from('generator_fuel_logs').select('*').order('refuelled_at',{ascending:false}).limit(2000),
-      sb.from('generator_maintenance').select('*').order('service_date',{ascending:false}).limit(2000),
-      sb.from('generator_faults').select('*').order('reported_at',{ascending:false}).limit(2000),
+      sb.from('generator_fuel_logs').select('*').order('refuelled_at',{ascending:false}).limit(500),
+      sb.from('generator_maintenance').select('*').order('service_date',{ascending:false}).limit(500),
+      sb.from('generator_faults').select('*').order('reported_at',{ascending:false}).limit(500),
       sb.from('generator_service_schedules').select('*').eq('active',true),
-      sb.from('app_user_roles').select('role').eq('user_id',session.user.id).maybeSingle()
+      sb.from('app_user_roles').select('role').eq('user_id',session.user.id).maybeSingle(),
+      sb.from('asset_work_orders').select('id,asset_id,priority,status,description,reporter_name,reported_at,completed_at,action_taken,performed_by,parts_used,cost_ngn').eq('work_order_type','fault').or('status.in.(open,in_progress,awaiting_parts),completed_at.gte.'+since).order('reported_at',{ascending:false}).limit(300),
+      sb.from('departments').select('id,name'),
+      sb.from('assets').select('id',{count:'exact',head:true}).neq('operational_status','retired'),
+      sb.from('assets').select('id',{count:'exact',head:true}).eq('operational_status','in_service'),
+      sb.from('assets').select('id',{count:'exact',head:true}).in('operational_status',['under_maintenance','out_of_service']),
+      sb.from('assets').select('id,asset_code,name,critical,department_id,operational_status,created_at').neq('operational_status','retired').order('created_at',{ascending:false}).limit(5)
     ]);
-    if(d.error||f.error||s.error){toast('Could not load data. Check your connection.');return false;}
-    S.devices=d.data.map(x=>({id:x.id,name:x.name,category:x.category||'',model:x.model||'',serial:x.serial||'',ward:x.ward,ppmDays:x.ppm_days||0,baseline:x.baseline||'',added:x.added,retired:x.retired,critical:!!x.critical,warrantyUntil:x.warranty_until||'',vendor:x.vendor||'',vendorPhone:x.vendor_phone||'',replacementCost:x.replacement_cost==null?'':x.replacement_cost}));
-    S.faults=f.data.map(x=>({id:x.id,deviceId:x.device_id,desc:x.descr,priority:x.priority,reporter:x.reporter||'',reportedAt:x.reported_at,stage:x.stage,resolvedAt:x.resolved_at,action:x.action||'',cost:x.cost==null?'':x.cost,photoPath:x.photo_path||'',repairedBy:x.repaired_by||'',hours:x.hours_spent==null?'':x.hours_spent,parts:x.parts_used||''}));
-    S.services=s.data.map(x=>({id:x.id,deviceId:x.device_id,type:x.type,date:x.service_date,notes:x.notes||'',by:x.by_name||''}));
-    S.audits=au.error?[]:au.data.map(x=>({id:x.id,ward:x.ward,date:x.audit_date,expected:x.expected,found:x.found,missing:x.missing||[],unexpected:x.unexpected||[]}));
     modulesReady=!(loc.error||gen.error||fuel.error||gm.error||gf.error||gs.error||role.error);
     modulesError=modulesReady?'':(loc.error||gen.error||fuel.error||gm.error||gf.error||gs.error||role.error||{}).message||'Hospital modules database migration is not installed.';
     S.locations=loc.error?[]:(loc.data||[]).map(x=>({id:x.id,departmentId:x.department_id||'',name:x.name,type:x.location_type,active:x.active,notes:x.notes||''}));
@@ -283,29 +271,24 @@ async function loadAll(){
     S.generatorFaults=gf.error?[]:(gf.data||[]).map(x=>({id:x.id,generatorId:x.generator_id,date:x.reported_at,description:x.description,priority:x.priority,status:x.status,reportedBy:x.reported_by||'',resolvedAt:x.resolved_at||'',action:x.action_taken||'',repairedBy:x.repaired_by||'',cost:x.cost_ngn??''}));
     S.generatorSchedules=gs.error?[]:(gs.data||[]).map(x=>({id:x.id,generatorId:x.generator_id,task:x.task_name,intervalHours:x.interval_hours??null,intervalMonths:x.interval_months??null,lastDate:x.last_completed_date||'',lastHours:x.last_completed_hours??null,nextDate:x.next_due_date||'',nextHours:x.next_due_hours??null}));
     appRole=role.error?null:(role.data&&role.data.role)||null;
+    const dm={};(deps.data||[]).forEach(x=>{dm[x.id]=x.name;});
     try{
-      const wo=await sb.from('asset_work_orders').select('id,asset_id,priority,status,description,reporter_name,reported_at').eq('work_order_type','fault').in('status',['open','in_progress','awaiting_parts']).order('reported_at',{ascending:false}).limit(100);
       if(wo.error)throw wo.error;
-      const ids=[...new Set((wo.data||[]).map(x=>x.asset_id))],am={},dm={};
-      const [as,dp]=await Promise.all([ids.length?sb.from('assets').select('id,asset_code,name,critical,department_id').in('id',ids):Promise.resolve({data:[]}),sb.from('departments').select('id,name')]);
-      if(as.error)throw as.error;
-      (as.data||[]).forEach(x=>{am[x.id]=x;});
-      (dp.data||[]).forEach(x=>{dm[x.id]=x.name;});
-      try{
-        const [cT,cS,cD,rc]=await Promise.all([
-          sb.from('assets').select('id',{count:'exact',head:true}).neq('operational_status','retired'),
-          sb.from('assets').select('id',{count:'exact',head:true}).eq('operational_status','in_service'),
-          sb.from('assets').select('id',{count:'exact',head:true}).in('operational_status',['under_maintenance','out_of_service']),
-          sb.from('assets').select('id,asset_code,name,critical,department_id,operational_status,created_at').neq('operational_status','retired').order('created_at',{ascending:false}).limit(5)]);
-        if(cT.error||cS.error||cD.error||rc.error)throw new Error('assets summary');
-        S.assetCounts={total:cT.count||0,inService:cS.count||0,down:cD.count||0};
-        S.assetRecent=(rc.data||[]).map(x=>({id:x.id,code:x.asset_code,name:x.name,critical:!!x.critical,department:dm[x.department_id]||'',status:x.operational_status}));
-      }catch(e2){S.assetCounts=null;S.assetRecent=[];}
-      S.assetFaults=(wo.data||[]).map(x=>{const a=am[x.asset_id]||{};return {id:x.id,assetId:x.asset_id,code:a.asset_code||'',name:a.name||'Asset',critical:!!a.critical,department:dm[a.department_id]||'',priority:x.priority,status:x.status,desc:x.description,reporter:x.reporter_name||'',reportedAt:x.reported_at};});
+      const ids=[...new Set((wo.data||[]).map(x=>x.asset_id))],am={};
+      const parts=await Promise.all(chunk(ids,80).map(c=>sb.from('assets').select('id,asset_code,name,critical,department_id').in('id',c)));
+      parts.forEach(r=>{if(r.error)throw r.error;(r.data||[]).forEach(x=>{am[x.id]=x;});});
+      const all=(wo.data||[]).map(x=>{const a=am[x.asset_id]||{};return {id:x.id,assetId:x.asset_id,code:a.asset_code||'',name:a.name||'Equipment',critical:!!a.critical,department:dm[a.department_id]||'',priority:x.priority,status:x.status,desc:x.description,reporter:x.reporter_name||'',reportedAt:x.reported_at,completedAt:x.completed_at||'',action:x.action_taken||'',by:x.performed_by||'',parts:x.parts_used||'',cost:x.cost_ngn==null?'':x.cost_ngn};});
+      S.assetFaults=all.filter(f=>f.status==='open'||f.status==='in_progress'||f.status==='awaiting_parts');
+      S.assetFaultsFixed=all.filter(f=>f.status==='completed').sort((a,b)=>String(b.completedAt).localeCompare(String(a.completedAt)));
       S.assetFaultsError='';
-    }catch(e){S.assetFaults=[];S.assetFaultsError='Faults on registered assets could not be loaded.';}
-    const sig=JSON.stringify([S.devices,S.faults,S.services,S.audits,S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,S.generatorSchedules,S.assetFaults,S.assetFaultsError,S.assetCounts,S.assetRecent,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
-    loaded=true;
+    }catch(e){S.assetFaults=[];S.assetFaultsFixed=[];S.assetFaultsError='Faults on registered equipment could not be loaded.';}
+    if(cT.error||cS.error||cD.error||rc.error){S.assetCounts=null;S.assetRecent=[];}
+    else{
+      S.assetCounts={total:cT.count||0,inService:cS.count||0,down:cD.count||0};
+      S.assetRecent=(rc.data||[]).map(x=>({id:x.id,code:x.asset_code,name:x.name,critical:!!x.critical,department:dm[x.department_id]||'',status:x.operational_status}));
+    }
+    const sig=JSON.stringify([S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,S.generatorSchedules,S.assetFaults,S.assetFaultsFixed,S.assetFaultsError,S.assetCounts,S.assetRecent,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
+    loaded=true;saveCache();
     return true;
   }catch(e){toast('Could not reach the server. Check your connection.');return false;}
   finally{loading=false;}
@@ -343,96 +326,8 @@ function field(label,name,o){
 const DL='<datalist id="cats"><option>Patient monitor<option>Ventilator<option>Suction machine<option>Infusion pump<option>Syringe pump<option>Incubator<option>Oxygen concentrator<option>Autoclave<option>ECG machine<option>Defibrillator<option>X-ray unit<option>Ultrasound<option>Lab analyser<option>Anaesthesia machine<option>Theatre light<option>BP apparatus<option>Nebuliser<option>Phototherapy unit</datalist><datalist id="wards"><option>Emergency<option>Theatre<option>ICU<option>Labour ward<option>Maternity<option>Paediatrics<option>Male ward<option>Female ward<option>Laboratory<option>Radiology<option>Outpatient<option>Store</datalist>';
 
 /* ---------- forms ---------- */
-function deviceForm(d){
-  const e=!!d;d=d||{};
-  sheet(e?'Edit device':'Add device',
-    DL+field('Device name','name',{required:true,value:d.name,placeholder:'e.g. Patient monitor'})+
-    field('Type','category',{list:'cats',value:d.category})+
-    '<div class="two">'+field('Make and model','model',{value:d.model})+field('Serial number','serial',{value:d.serial})+'</div>'+
-    (S.locations.length?field('Ward or location','ward',{required:true,options:(S.locations.filter(x=>x.active).map(x=>[x.name,x.name]).concat(d.ward&&!S.locations.some(x=>x.name===d.ward)?[[d.ward,d.ward+' (existing)']]:[])),value:d.ward}):field('Ward or location','ward',{required:true,list:'wards',value:d.ward}))+
-    '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="critical" value="1" style="width:auto;margin:0;min-height:0"'+(d.critical?' checked':'')+'> Critical equipment (life support or emergency use)</label>'+
-    '<div class="two">'+field('Service schedule','ppmDays',{value:d.ppmDays||0,options:[[0,'No schedule'],[30,'Every month'],[90,'Every 3 months'],[180,'Every 6 months'],[365,'Every year']]})+
-    field('Last serviced','baseline',{type:'date',value:d.baseline||''})+'</div>'+
-    '<div class="two">'+field('Warranty ends','warrantyUntil',{type:'date',value:d.warrantyUntil||''})+field('Vendor or supplier','vendor',{value:d.vendor})+'</div>'+
-    '<div class="two">'+field('Vendor phone','vendorPhone',{type:'tel',value:d.vendorPhone})+field('Replacement cost (₦)','replacementCost',{type:'number',value:d.replacementCost})+'</div>',
-    async fd=>{
-      const row={name:fd.name,category:fd.category||null,model:fd.model||null,serial:fd.serial||null,ward:fd.ward,ppm_days:Number(fd.ppmDays),baseline:fd.baseline||null,critical:fd.critical==='1',warranty_until:fd.warrantyUntil||null,vendor:fd.vendor||null,vendor_phone:fd.vendorPhone||null,replacement_cost:fd.replacementCost===''||fd.replacementCost==null?null:Number(fd.replacementCost)};
-      if(e){if(await run(sb.from('devices').update(row).eq('id',d.id),'Device updated'))closeSheet();}
-      else{
-        const r=await sb.from('devices').insert(row).select('id').single();
-        if(r.error){toast(r.error.message);return;}
-        closeSheet();await loadAll();toast('Added '+r.data.id);location.hash='#/d/'+r.data.id;render();
-      }
-    });
-}
-async function compressImage(file){
-  return new Promise((resolve,reject)=>{
-    const img=new Image(),url=URL.createObjectURL(file);
-    img.onload=()=>{
-      URL.revokeObjectURL(url);
-      const k=Math.min(1,1280/Math.max(img.width,img.height)),cv=document.createElement('canvas');
-      cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
-      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-      cv.toBlob(b=>b?resolve(b):reject(new Error('compress')),'image/jpeg',0.7);
-    };
-    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('load'));};
-    img.src=url;
-  });
-}
-async function uploadPhoto(file){
-  try{
-    const blob=await compressImage(file);
-    const name=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);}))+'.jpg';
-    const r=await sb.storage.from('fault-photos').upload(name,blob,{contentType:'image/jpeg',upsert:false});
-    return r.error?null:name;
-  }catch(e){return null;}
-}
-async function showPhoto(path){
-  const r=await sb.storage.from('fault-photos').createSignedUrl(path,300);
-  if(r.error||!r.data){toast('Could not load the photo');return;}
-  sheet('Fault photo','<img src="'+esc(r.data.signedUrl)+'" alt="Photo of the fault" style="width:100%;border-radius:10px;display:block">',()=>closeSheet(),'Close');
-}
-function faultForm(d){
-  sheet('Report fault - '+d.name,
-    field('What is wrong?','desc',{area:true,required:true,placeholder:'e.g. Screen blank, alarm sounding, no power'})+
-    '<div class="two">'+field('Priority','priority',{options:[['Normal','Normal'],['Urgent','Urgent - patient care affected']]})+field('Date','date',{type:'date',value:today(),required:true})+'</div>'+
-    field('Reported by','reporter',{placeholder:'Name or ward'})+
-    '<label class="f">Photo (optional)<input name="photo" type="file" accept="image/*"></label>',
-    async fd=>{
-      let pp=null;
-      if(fd.photo&&fd.photo.size){pp=await uploadPhoto(fd.photo);if(!pp)toast('Photo could not be uploaded. Saving the fault without it.');}
-      if(await run(sb.from('faults').insert({device_id:d.id,descr:fd.desc,priority:fd.priority,reporter:fd.reporter||null,reported_at:fd.date,photo_path:pp}),'Fault reported'))closeSheet();
-    },'Report fault');
-}
-function serviceForm(d){
-  sheet('Log service - '+d.name,
-    '<div class="two">'+field('Type','type',{options:[['PPM','Planned maintenance'],['Calibration','Calibration'],['Safety check','Electrical safety check']]})+field('Date','date',{type:'date',value:today(),required:true})+'</div>'+
-    field('Notes','notes',{area:true,placeholder:'What was checked or replaced'})+field('Done by','by',{}),
-    async fd=>{if(await run(sb.from('services').insert({device_id:d.id,type:fd.type,service_date:fd.date,notes:fd.notes||null,by_name:fd.by||null}),'Service logged'))closeSheet();},'Log service');
-}
-function stageForm(f){
-  sheet('Update repair status',
-    field('Status','stage',{value:f.stage,options:[['Reported','Reported'],['In repair','In repair'],['Awaiting parts','Awaiting parts']]}),
-    async fd=>{if(await run(sb.from('faults').update({stage:fd.stage}).eq('id',f.id),'Status updated'))closeSheet();});
-}
-function resolveForm(f){
-  sheet('Mark as fixed',
-    '<div class="two">'+field('Date fixed','date',{type:'date',value:today(),required:true})+field('Repair cost (₦)','cost',{type:'number'})+'</div>'+
-    field('What was done?','action',{area:true,required:true,placeholder:'e.g. Replaced power supply board'})+
-    '<div class="two">'+field('Fixed by','repairedBy',{placeholder:'Name or company'})+field('Hours spent','hours',{type:'number'})+'</div>'+
-    field('Parts used','parts',{placeholder:'e.g. Power board, 2 fuses'}),
-    async fd=>{
-      if(dayNum(fd.date)<dayNum(f.reportedAt)){toast('Fixed date is before the report date');return;}
-      if(await run(sb.from('faults').update({resolved_at:fd.date,action:fd.action,cost:fd.cost===''?null:Number(fd.cost),repaired_by:fd.repairedBy||null,hours_spent:fd.hours===''?null:Number(fd.hours),parts_used:fd.parts||null,stage:'Fixed'}).eq('id',f.id),'Marked as fixed'))closeSheet();
-    },'Mark as fixed');
-}
 
 /* ---------- QR ---------- */
-function qrPayload(id){const d=dev(id),loc=d&&S.locations.find(x=>x.name===d.ward);const p=new URLSearchParams();p.set('qrV','2');if(loc&&loc.departmentId)p.set('qrDeptId',loc.departmentId);if(d&&d.ward)p.set('qrDept',d.ward);return location.href.split('#')[0]+'#/r/'+encodeURIComponent(id)+'?'+p.toString();}
-function qrSvg(id){
-  try{const q=qrcode(0,'M');q.addData(qrPayload(id));q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true});}
-  catch(e){return '<div class="small">QR could not be drawn. Use the ID '+esc(id)+'.</div>';}
-}
 function assetQrPayload(a){
   const p=new URLSearchParams();p.set('qrV','3');p.set('qrAssetId',a.id);
   if(a.department_id)p.set('qrDeptId',a.department_id);
@@ -547,8 +442,8 @@ function viewAssetDetail(id){
   if(canManageHospital())h+='<div class="actions"><button class="btn primary" data-act="newWorkOrder" data-id="'+esc(a.id)+'" data-type="fault">Report fault</button><button class="btn" data-act="newWorkOrder" data-id="'+esc(a.id)+'" data-type="preventive_maintenance">Log maintenance</button><button class="btn" data-act="newWorkOrder" data-id="'+esc(a.id)+'" data-type="calibration">Log calibration</button><button class="btn" data-act="newWorkOrder" data-id="'+esc(a.id)+'" data-type="safety_test">Log safety test</button></div>';
   h+='<div class="sec"><h2>Maintenance and fault history <small>'+assetDetail.workOrders.length+' records</small></h2>';
   if(!assetDetail.workOrders.length)h+='<div class="empty">No work orders or maintenance records have been recorded for this asset yet.</div>';
-  else h+='<div class="list">'+assetDetail.workOrders.map(w=>'<div class="tag"><div class="t"><div class="n">'+esc(String(w.work_order_type).replaceAll('_',' '))+'</div><span class="pill '+(w.status==='completed'?'ok':w.priority==='urgent'?'bad':'')+'">'+esc(w.status.replaceAll('_',' '))+'</span></div><div class="m">'+fmt(w.reported_at.slice(0,10))+' · '+esc(w.priority)+' priority</div><div class="d">'+esc(w.description)+'</div>'+(w.reporter_name?'<div class="m">Reported by: '+esc(w.reporter_name)+'</div>':'')+(w.action_taken?'<div class="m">Action: '+esc(w.action_taken)+'</div>':'')+(w.parts_used?'<div class="m">Parts: '+esc(w.parts_used)+'</div>':'')+(w.performed_by?'<div class="m">Performed by: '+esc(w.performed_by)+'</div>':'')+(w.cost_ngn!=null?'<div class="m">Cost: '+naira(w.cost_ngn)+'</div>':'')+(w.next_due_date||w.next_due_hours!=null?'<div class="m">Next due: '+(w.next_due_date?fmt(w.next_due_date):'')+(w.next_due_hours!=null?' · '+esc(w.next_due_hours)+' hours':'')+'</div>':'')+(canManageHospital()?'<div class="btnrow"><button class="btn" data-act="editWorkOrder" data-id="'+esc(w.id)+'">Update record</button></div>':'')+'</div>').join('')+'</div>';
-  h+='</div><p class="small muted">This is the canonical asset history. Existing legacy device fault and service records remain preserved; their migration link is handled separately.</p>';
+  else h+='<div class="list">'+assetDetail.workOrders.map(w=>'<div class="tag"><div class="t"><div class="n">'+esc(String(w.work_order_type).replaceAll('_',' '))+'</div><span class="pill '+(w.status==='completed'?'ok':w.priority==='urgent'?'bad':'')+'">'+esc(w.status.replaceAll('_',' '))+'</span></div><div class="m">'+fmt(w.reported_at.slice(0,10))+' · '+esc(w.priority)+' priority</div><div class="d">'+esc(w.description)+'</div>'+(w.reporter_name?'<div class="m">Reported by: '+esc(w.reporter_name)+'</div>':'')+(w.action_taken?'<div class="m">Action: '+esc(w.action_taken)+'</div>':'')+(w.parts_used?'<div class="m">Parts: '+esc(w.parts_used)+'</div>':'')+(w.performed_by?'<div class="m">Performed by: '+esc(w.performed_by)+'</div>':'')+(w.cost_ngn!=null?'<div class="m">Cost: '+naira(w.cost_ngn)+'</div>':'')+(w.next_due_date||w.next_due_hours!=null?'<div class="m">Next due: '+(w.next_due_date?fmt(w.next_due_date):'')+(w.next_due_hours!=null?' · '+esc(w.next_due_hours)+' hours':'')+'</div>':'')+(canManageHospital()?'<div class="btnrow">'+(w.work_order_type==='fault'&&w.status!=='completed'&&canManageHospital()?'<button class="btn primary" data-act="faultUpdate" data-id="'+esc(w.id)+'" data-fix="1">Mark fixed</button>':'')+'<button class="btn" data-act="editWorkOrder" data-id="'+esc(w.id)+'">Update record</button></div>':'')+'</div>').join('')+'</div>';
+  h+='</div>';
   return h;
 }
 function assetWorkOrderForm(asset,record,type){
@@ -667,13 +562,6 @@ async function transferAssetForm(asset){
 
 
 /* ---------- engineer views ---------- */
-function devRow(d,extra){
-  const s=state(d),of=openFault(d);
-  let line='';
-  if(of)line='<div class="d">'+esc(of.desc)+'</div>';
-  else{const di=dueIn(d);if(di!==null)line='<div class="d muted">'+(di<0?'Service overdue by '+(-di)+' day'+(di===-1?'':'s'):di===0?'Service due today':'Next service in '+di+' day'+(di===1?'':'s'))+'</div>';}
-  return '<a class="tag" style="--c:'+s.c+'" href="#/d/'+esc(d.id)+'"><div class="t"><div><div class="n">'+esc(d.name)+(d.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(d.id)+' · '+esc(d.ward)+'</div></div><span class="pill '+(s.k==='down'?'bad':s.k==='due'?'warn':s.k==='ok'?'ok':'off')+'">'+s.label+'</span></div>'+line+(extra||'')+'</a>';
-}
 
 function generatorScheduleState(g){
   const s=S.generatorSchedules.find(x=>x.generatorId===g.id);
@@ -718,99 +606,73 @@ function hospitalTodayHtml(){
   }
   return h;
 }
-function viewToday(){
-  const act=S.devices.filter(d=>!d.retired);
-  if(!S.devices.length){
-    return '<div class="top"><h1>Today</h1><button class="btn" data-act="refresh" aria-label="Refresh data">Refresh</button></div><p class="sub">'+fmt(today())+'</p><div class="actions"><a class="btn primary" href="#/assets">Asset register</a><a class="btn" href="./generators.html">Generator management</a></div>'+hospitalTodayHtml();
-  }
-  const down=act.filter(d=>openFault(d)),due=act.filter(d=>!openFault(d)&&dueIn(d)!==null&&dueIn(d)<0),ok=act.length-down.length-due.length;
-  const up=uptime30();
-  const faults=S.faults.filter(f=>!f.resolvedAt&&dev(f.deviceId)&&!dev(f.deviceId).retired).sort((a,b)=>(dev(a.deviceId).critical?0:1)-(dev(b.deviceId).critical?0:1)||(a.priority==='Urgent'?0:1)-(b.priority==='Urgent'?0:1)||dayNum(a.reportedAt)-dayNum(b.reportedAt));
-  const soon=act.filter(d=>{const x=dueIn(d);return x!==null&&x>=0&&x<=14;}).sort((a,b)=>dueIn(a)-dueIn(b));
-  const overdueList=act.filter(d=>dueIn(d)!==null&&dueIn(d)<0).sort((a,b)=>dueIn(a)-dueIn(b));
-  const cutoff=dayNum(today())-180;
-  const rep=act.map(d=>({d,n:S.faults.filter(f=>f.deviceId===d.id&&dayNum(f.reportedAt)>=cutoff).length})).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,5);
-  let h='<div class="top"><h1>Today</h1><button class="btn" data-act="refresh" aria-label="Refresh data">Refresh</button></div><p class="sub">'+fmt(today())+(up!==null?' · '+up+'% equipment uptime, last 30 days':'')+'</p>';
-  h+='<div class="strip"><a href="#/devices?f=down" style="--c:var(--bad)"><b>'+down.length+'</b><span>Down</span></a><a href="#/devices?f=due" style="--c:var(--warn)"><b>'+due.length+'</b><span>Service overdue</span></a><a href="#/devices?f=ok" style="--c:var(--ok)"><b>'+ok+'</b><span>Working</span></a></div>';
-  h+='<div class="actions"><button class="btn primary" data-act="pickReport">Report a fault</button><a class="btn" href="./generators.html">Generator management</a></div>';
-  h+=hospitalTodayHtml();
-  h+='<div class="sec"><h2>Open faults <small>'+faults.length+'</small></h2>';
-  h+=faults.length?'<div class="list">'+faults.map(f=>{const d=dev(f.deviceId);return '<a class="tag" style="--c:var(--bad)" href="#/d/'+esc(d.id)+'"><div class="t"><div><div class="n">'+esc(d.name)+(d.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(d.id)+' · '+esc(d.ward)+'</div></div>'+(f.priority==='Urgent'?'<span class="pill bad">Urgent</span>':'<span class="pill">'+esc(f.stage)+'</span>')+'</div><div class="d">'+esc(f.desc)+'</div><div class="m">Down '+daysOpen(f)+' day'+(daysOpen(f)===1?'':'s')+' · '+esc(f.stage)+(f.reporter?' · from '+esc(f.reporter):'')+'</div></a>';}).join('')+'</div>':'<div class="empty">No open faults. Everything reported has been fixed.</div>';
-  h+='</div>';
-  const mlist=overdueList.concat(soon);
-  h+='<div class="sec"><h2>Maintenance due <small>next 14 days</small></h2>';
-  h+=mlist.length?'<div class="list">'+mlist.map(d=>devRow(d)).join('')+'</div>':'<div class="empty">Nothing overdue or due soon.</div>';
-  h+='</div>';
-  const repl=act.filter(d=>replaceFlag(d));
-  const warr=act.filter(d=>d.warrantyUntil&&dayNum(d.warrantyUntil)>=dayNum(today())&&dayNum(d.warrantyUntil)-dayNum(today())<=60).sort((a,b)=>a.warrantyUntil.localeCompare(b.warrantyUntil));
-  if(repl.length){h+='<div class="sec"><h2>Consider replacing</h2><div class="list">'+repl.map(d=>{const rf=replaceFlag(d);return devRow(d,'<div class="m">Repairs cost '+naira(rf.total)+', '+rf.pct+'% of the replacement price.</div>');}).join('')+'</div></div>';}
-  if(warr.length){h+='<div class="sec"><h2>Warranty ending soon <small>next 60 days</small></h2><div class="list">'+warr.map(d=>devRow(d,'<div class="m">Warranty ends '+fmt(d.warrantyUntil)+(d.vendor?' · '+esc(d.vendor):'')+'. Use it before it runs out.</div>')).join('')+'</div></div>';}
-  if(rep.length){h+='<div class="sec"><h2>Repeat faults <small>last 6 months</small></h2><div class="list">'+rep.map(x=>devRow(x.d,'<div class="m">'+x.n+' faults. Consider replacing or a full service.</div>')).join('')+'</div></div>';}
-  return h;
+function openFaultCount(){return S.assetFaults.length+S.generatorFaults.filter(f=>!f.resolvedAt&&f.status!=='Resolved').length;}
+function assetFaultUpdateForm(f,fix){
+  if(!canManageHospital()){toast('Your role cannot update faults');return;}
+  sheet((fix?'Mark fixed: ':'Update fault: ')+f.name,
+    '<div class="note">'+esc(f.desc)+'<br><span class="muted">Reported '+fmt(String(f.reportedAt).slice(0,10))+(f.reporter?' by '+esc(f.reporter):'')+'</span></div>'+
+    field('Status','status',{value:fix?'completed':f.status,options:[['open','Open'],['in_progress','In progress'],['awaiting_parts','Waiting for parts'],['completed','Fixed']]})+
+    field('Date fixed','fixedDate',{type:'date',value:f.completedAt?String(f.completedAt).slice(0,10):today()})+
+    field('What was done to fix it','action',{area:true,value:f.action||'',placeholder:'e.g. Replaced power supply board'})+
+    field('Parts used','parts',{value:f.parts||''})+
+    '<div class="two">'+field('Fixed by','by',{value:f.by||''})+field('Repair cost (₦)','cost',{type:'number',value:f.cost})+'</div>',
+    async fd=>{
+      const done=fd.status==='completed';
+      if(done&&!fd.action.trim()){toast('Say what was done to fix it');return;}
+      const reported=new Date(f.reportedAt).getTime();
+      const when=done?new Date(Math.max(Date.now(),reported)).toISOString():null;
+      let completedAt=when;
+      if(done&&fd.fixedDate&&fd.fixedDate!==today()){completedAt=new Date(Math.max(new Date(fd.fixedDate+'T12:00:00').getTime(),reported)).toISOString();}
+      const q=sb.from('asset_work_orders').update({status:fd.status,completed_at:completedAt,action_taken:fd.action.trim()||null,parts_used:fd.parts.trim()||null,performed_by:fd.by.trim()||null,cost_ngn:numOrNull(fd.cost)}).eq('id',f.id);
+      if(await run(q,done?'Marked as fixed':'Fault updated')){closeSheet();if(assetDetail.id===f.assetId){assetDetail.id='';}}
+    },fix?'Mark as fixed':'Save');
 }
-
-let devFilter='all',devQuery='';
-function viewDevices(q){
-  if(q&&q.f)devFilter=q.f;
-  const chips=[['all','All'],['down','Down'],['due','Overdue'],['ok','Working'],['retired','Retired']];
-  let list=S.devices.slice();
-  if(devFilter!=='all')list=list.filter(d=>state(d).k===devFilter);
-  if(devQuery){const k=devQuery.toLowerCase();list=list.filter(d=>(d.name+' '+d.id+' '+d.ward+' '+(d.serial||'')+' '+(d.model||'')+' '+(d.category||'')).toLowerCase().includes(k));}
-  let h='<div class="top"><h1>Devices</h1><button class="btn primary" data-act="addDevice">Add device</button></div>';
-  h+='<p class="sub">'+S.devices.length+' registered</p>';
-  h+='<input class="search" id="q" type="search" placeholder="Search name, ID, ward or serial" value="'+esc(devQuery)+'" aria-label="Search devices">';
-  h+='<div class="chips" role="group" aria-label="Filter">'+chips.map(c=>'<button class="chip" data-act="filter" data-v="'+c[0]+'" aria-pressed="'+(devFilter===c[0])+'">'+c[1]+'</button>').join('')+'</div>';
-  h+=list.length?'<div class="list">'+list.sort((a,b)=>a.id.localeCompare(b.id)).map(d=>devRow(d)).join('')+'</div>':'<div class="empty">'+(S.devices.length?'No devices match.':'No devices yet. Tap Add device to register the first one.')+'</div>';
-  if(S.devices.length)h+='<p class="sub" style="margin-top:18px"><a href="#/labels" style="color:var(--brand);font-weight:600">View all QR labels</a></p>';
-  return h;
+function faultCardHtml(x){
+  const open=x.kind==='asset'?true:x.open;
+  const days=Math.max(0,dayNum(today())-dayNum(String(x.reportedAt).slice(0,10)));
+  const stage=x.stageLabel;
+  const act=canManageHospital()?'<div class="btnrow">'+(x.open?'<button class="btn primary" data-act="'+(x.kind==='asset'?'faultUpdate':'genFaultFix')+'" data-id="'+esc(x.id)+'" data-fix="1">Mark fixed</button><button class="btn" data-act="'+(x.kind==='asset'?'faultUpdate':'genFaultFix')+'" data-id="'+esc(x.id)+'">Update</button>':'<button class="btn" data-act="'+(x.kind==='asset'?'faultUpdate':'genFaultFix')+'" data-id="'+esc(x.id)+'">Reopen or edit</button>')+'<a class="btn" href="'+esc(x.href)+'">Equipment</a></div>':'<div class="btnrow"><a class="btn" href="'+esc(x.href)+'">Equipment</a></div>';
+  return '<div class="tag" style="--c:var('+(x.open?(x.urgent?'--bad':'--warn'):'--ok')+')"><div class="t"><div><div class="n">'+esc(x.name)+(x.critical?' <span class="pill bad">Critical</span>':'')+'</div><div class="m">'+esc(x.code)+(x.department?' · '+esc(x.department):'')+'</div></div><span class="pill '+(x.open?(x.urgent?'bad':'warn'):'ok')+'">'+esc(stage)+'</span></div><div class="d">'+esc(x.desc)+'</div><div class="m">'+(x.open?'Reported '+fmt(String(x.reportedAt).slice(0,10))+' · open '+days+' day'+(days===1?'':'s'):'Fixed '+fmt(String(x.fixedAt).slice(0,10)))+(x.reporter?' · '+esc(x.reporter):'')+'</div>'+(!x.open&&x.action?'<div class="m">Fix: '+esc(x.action)+(x.by?' · '+esc(x.by):'')+'</div>':'')+act+'</div>';
 }
-
-function viewDevice(id,qrMeta){
-  const d=dev(id);
-  if(!d)return '<div class="top"><a class="back" href="#/devices">‹ Devices</a></div><div class="empty">No device with ID <b>'+esc(id)+'</b>. Check the ID, or add the device first.</div>';
-  const s=state(d),of=openFault(d),di=dueIn(d);
-  let h='<div class="top"><a class="back" href="#/devices">‹ Devices</a></div>';
-  if(qrMeta&&qrMeta.qrDept&&String(qrMeta.qrDept).trim().toLowerCase()!==String(d.ward||'').trim().toLowerCase())h+='<div class="fault"><b>QR label may be out of date.</b><p>This label says '+esc(qrMeta.qrDept)+', but the current register says '+esc(d.ward)+'. Confirm the asset location and print a replacement label if it has been transferred.</p></div>';
-  h+='<div class="hero" style="--c:'+s.c+'"><div class="band"><span>'+s.label+'</span><span>'+esc(d.id)+'</span></div><div class="body"><h1 style="font-size:24px">'+esc(d.name)+'</h1><div class="id">'+esc(d.ward)+(d.category?' · '+esc(d.category):'')+(d.critical?' · Critical equipment':'')+'</div>';
-  h+='<dl class="kv"><dt>Make and model</dt><dd>'+esc(d.model||'-')+'</dd><dt>Serial number</dt><dd>'+esc(d.serial||'-')+'</dd><dt>Service schedule</dt><dd>'+intervalLabel(d.ppmDays)+'</dd><dt>Last serviced</dt><dd>'+(d.ppmDays||d.baseline?fmt(lastService(d)):'-')+'</dd>'+(di!==null?'<dt>Next service</dt><dd>'+fmt(new Date((dayNum(lastService(d))+Number(d.ppmDays))*864e5).toISOString().slice(0,10))+(di<0?' ('+(-di)+' days overdue)':'')+'</dd>':'')+(d.warrantyUntil?'<dt>Warranty ends</dt><dd>'+fmt(d.warrantyUntil)+(dayNum(d.warrantyUntil)<dayNum(today())?' (expired)':'')+'</dd>':'')+(d.vendor?'<dt>Vendor</dt><dd>'+esc(d.vendor)+'</dd>':'')+(d.replacementCost!==''?'<dt>Replacement cost</dt><dd>'+naira(d.replacementCost)+'</dd><dt>Repairs so far</dt><dd>'+naira(repairTotal(d))+'</dd>':'')+(d.vendorPhone?'<dt>Vendor phone</dt><dd><a href="tel:'+esc(d.vendorPhone)+'" style="color:var(--brand);font-weight:600">'+esc(d.vendorPhone)+'</a></dd>':'')+'</dl></div></div>';
-  const rf=replaceFlag(d);
-  if(rf)h+='<div class="fault" style="background:color-mix(in srgb,var(--warn) 12%,var(--surface));border-color:color-mix(in srgb,var(--warn) 45%,var(--line))"><h3>Consider replacing</h3><p>Repairs so far cost '+naira(rf.total)+', which is '+rf.pct+'% of the '+naira(rf.rc)+' replacement cost.</p></div>';
-  if(of){
-    h+='<div class="fault"><div style="display:flex;justify-content:space-between;gap:8px"><h3>Open fault</h3><span class="pill bad">'+(of.priority==='Urgent'?'Urgent · ':'')+esc(of.stage)+'</span></div><p>'+esc(of.desc)+'</p><p class="small muted">Reported '+fmt(of.reportedAt)+(of.reporter?' by '+esc(of.reporter):'')+' · down '+daysOpen(of)+' day'+(daysOpen(of)===1?'':'s')+'</p>'+(of.photoPath?'<p><button class="btn" data-act="photo" data-path="'+esc(of.photoPath)+'">View photo</button></p>':'')+'<div class="btnrow"><button class="btn" data-act="stage" data-id="'+of.id+'">Update status</button><button class="btn primary" data-act="resolve" data-id="'+of.id+'">Mark as fixed</button></div></div>';
-  }
-  if(!d.retired){
-    h+='<div class="actions">'+(of?'':'<button class="btn primary" data-act="report" data-id="'+d.id+'">Report fault</button>')+'<button class="btn" data-act="service" data-id="'+d.id+'">Log service</button><a class="btn" href="#/label/'+esc(d.id)+'">QR label</a>'+(of?'<button class="btn" data-act="report" data-id="'+d.id+'">Report another fault</button>':'')+'</div>';
-  } else h+='<div class="actions"><a class="btn wide" href="#/label/'+esc(d.id)+'">QR label</a></div>';
+function viewFaults(){
+  const stageName={open:'Open',in_progress:'In progress',awaiting_parts:'Waiting for parts',completed:'Fixed'};
+  const genStage={'Reported':'Open','In repair':'In progress','Awaiting parts':'Waiting for parts','Resolved':'Fixed'};
   const items=[];
-  S.faults.filter(f=>f.deviceId===d.id).forEach(f=>{items.push({date:f.reportedAt,c:'var(--bad)',t:'Fault: '+f.desc,m:(f.reporter?'Reported by '+f.reporter+'. ':'')+(f.resolvedAt?'Fixed '+fmt(f.resolvedAt)+' after '+daysOpen(f)+' day'+(daysOpen(f)===1?'':'s')+'. '+f.action+(f.repairedBy?' Fixed by '+f.repairedBy+'.':'')+(f.hours!==''?' '+f.hours+' hrs.':'')+(f.parts?' Parts: '+f.parts+'.':'')+(f.cost!==''&&f.cost!=null?' Cost '+naira(f.cost)+'.':''):'Still open.'),photo:f.photoPath});});
-  S.services.filter(x=>x.deviceId===d.id).forEach(x=>{items.push({date:x.date,c:'var(--brand)',t:(x.type==='PPM'?'Planned maintenance':x.type),m:[x.notes,x.by?'By '+x.by:''].filter(Boolean).join('. ')});});
-  items.sort((a,b)=>b.date.localeCompare(a.date));
-  h+='<div class="sec"><h2>History</h2>';
-  h+=items.length?'<ul class="tl">'+items.map(i=>'<li style="--c:'+i.c+'"><div class="when">'+fmt(i.date)+'</div><div><b>'+esc(i.t)+'</b></div>'+(i.m?'<div class="small muted">'+esc(i.m)+'</div>':'')+(i.photo?'<div><button class="btn" style="min-height:36px;padding:6px 12px;margin-top:6px" data-act="photo" data-path="'+esc(i.photo)+'">View photo</button></div>':'')+'</li>').join('')+'</ul>':'<div class="empty">No history yet.</div>';
-  h+='</div>';
-  h+='<div class="actions" style="margin-top:8px"><button class="btn" data-act="edit" data-id="'+d.id+'">Edit details</button><button class="btn" data-act="retire" data-id="'+d.id+'">'+(d.retired?'Bring back into use':'Retire device')+'</button></div>';
+  S.assetFaults.forEach(f=>items.push({kind:'asset',id:f.id,name:f.name,code:f.code,department:f.department,critical:f.critical,urgent:f.priority==='urgent'||f.priority==='high'||f.critical,desc:f.desc,reporter:f.reporter,reportedAt:f.reportedAt,open:true,stageLabel:stageName[f.status]||f.status,href:'#/asset/'+f.assetId}));
+  S.generatorFaults.filter(f=>!f.resolvedAt&&f.status!=='Resolved').forEach(f=>{const g=generatorById(f.generatorId)||{};items.push({kind:'generator',id:f.id,name:g.name||'Generator',code:'GEN-'+(g.code||''),department:'Biomedical Engineering',critical:false,urgent:f.priority==='Urgent',desc:f.description,reporter:f.reportedBy,reportedAt:f.date,open:true,stageLabel:genStage[f.status]||f.status,href:'#/generator/'+f.generatorId});});
+  const fixed=[];
+  S.assetFaultsFixed.forEach(f=>fixed.push({kind:'asset',id:f.id,name:f.name,code:f.code,department:f.department,critical:f.critical,desc:f.desc,reporter:f.reporter,reportedAt:f.reportedAt,fixedAt:f.completedAt,action:f.action,by:f.by,open:false,stageLabel:'Fixed',href:'#/asset/'+f.assetId}));
+  const since=Date.now()-30*864e5;
+  S.generatorFaults.filter(f=>f.resolvedAt||f.status==='Resolved').filter(f=>new Date(f.resolvedAt||f.date).getTime()>=since).forEach(f=>{const g=generatorById(f.generatorId)||{};fixed.push({kind:'generator',id:f.id,name:g.name||'Generator',code:'GEN-'+(g.code||''),department:'Biomedical Engineering',critical:false,desc:f.description,reporter:f.reportedBy,reportedAt:f.date,fixedAt:f.resolvedAt||f.date,action:f.action,by:f.repairedBy,open:false,stageLabel:'Fixed',href:'#/generator/'+f.generatorId});});
+  items.sort((a,b)=>(b.urgent-a.urgent)||String(a.reportedAt).localeCompare(String(b.reportedAt)));
+  fixed.sort((a,b)=>String(b.fixedAt).localeCompare(String(a.fixedAt)));
+  let h='<div class="top"><h1>Faults</h1><button class="btn" data-act="refresh" aria-label="Refresh data">Refresh</button></div><p class="sub">Equipment and generators with a reported fault.</p>';
+  if(S.assetFaultsError)h+='<div class="fault"><b>Some faults may be missing.</b><p>'+esc(S.assetFaultsError)+' Tap Refresh, or check the connection.</p></div>';
+  h+='<div class="chips"><button class="chip" data-act="faultTab" data-v="open" aria-pressed="'+(faultFilter==='open')+'">Open ('+items.length+')</button><button class="chip" data-act="faultTab" data-v="fixed" aria-pressed="'+(faultFilter==='fixed')+'">Fixed, last 30 days ('+fixed.length+')</button></div>';
+  const list=faultFilter==='open'?items:fixed;
+  h+=list.length?'<div class="list">'+list.map(faultCardHtml).join('')+'</div>':'<div class="empty">'+(faultFilter==='open'?'No open faults. Everything reported has been fixed.':'Nothing has been marked fixed in the last 30 days.')+'</div>';
   return h;
 }
-
-function viewLabel(id){
-  const d=dev(id);if(!d)return viewDevice(id);
-  return '<div class="top"><a class="back" href="#/d/'+esc(d.id)+'">‹ '+esc(d.name)+'</a><button class="btn noprint" data-act="print">Print</button></div><div class="labelbig"><div class="qr">'+qrSvg(d.id)+'</div><b>'+esc(d.id)+'</b><div>'+esc(d.name)+'</div><div class="small" style="color:#555">'+esc(d.ward)+'</div></div><div class="note noprint">The QR contains the device ID and department name (plus the directory ID when available). If the device moves to another department, update its record and print a fresh label. Staff can scan this code to open the fault report form.</div>';
-}
-function viewLabels(){
-  if(!S.devices.length)return '<div class="top"><a class="back" href="#/devices">‹ Devices</a></div><div class="empty">Add devices first.</div>';
-  return '<div class="top"><a class="back" href="#/devices">‹ Devices</a><button class="btn noprint" data-act="print">Print</button></div><h1>QR labels</h1><p class="sub noprint">One label per active device.</p><div class="grid">'+S.devices.filter(d=>!d.retired).sort((a,b)=>a.id.localeCompare(b.id)).map(d=>'<div class="lab"><div class="qr">'+qrSvg(d.id)+'</div><b>'+esc(d.id)+'</b><span>'+esc(d.name)+'<br>'+esc(d.ward)+'</span></div>').join('')+'</div>';
+function viewToday(){
+  const n=openFaultCount();
+  return '<div class="top"><h1>Today</h1><button class="btn" data-act="refresh" aria-label="Refresh data">Refresh</button></div><p class="sub">'+fmt(today())+'</p><div class="actions"><a class="btn primary" href="#/faults">Faults'+(n?' ('+n+' open)':'')+'</a><a class="btn" href="#/assets">Equipment register</a></div>'+hospitalTodayHtml();
 }
 
-let stream=null,scanRaf=0,scanning=false,scanCb=null,lastHit=0;
+let faultFilter='open';
+
+
+
+let stream=null,scanRaf=0,scanning=false;
 function scanBlock(manualAct,manualLabel){
-  return '<div class="cam" id="cam"><video id="vid" playsinline muted></video><div class="frame"></div></div><div id="scanMsg" class="note">Starting camera...</div><input type="file" id="shot" accept="image/*" capture="environment" hidden><button class="btn primary block" style="margin-top:12px" data-act="shot">Take photo of QR label</button><label class="f">Or type the device ID<input id="manual" placeholder="EQ-0001" autocapitalize="characters" autocomplete="off"></label><div class="btnrow"><button class="btn" data-act="'+manualAct+'">'+manualLabel+'</button></div>';
+  return '<div class="cam" id="cam"><video id="vid" playsinline muted></video><div class="frame"></div></div><div id="scanMsg" class="note">Starting camera...</div><input type="file" id="shot" accept="image/*" capture="environment" hidden><button class="btn primary block" style="margin-top:12px" data-act="shot">Take photo of QR label</button><label class="f">Or type the equipment code<input id="manual" placeholder="CH-000001" autocapitalize="characters" autocomplete="off"></label><div class="btnrow"><button class="btn" data-act="'+manualAct+'">'+manualLabel+'</button></div>';
 }
 function viewScan(){
-  return '<h1>Scan</h1><p class="sub">Point the camera at a device QR label.</p>'+scanBlock('manualGo','Open device');
+  return '<h1>Scan</h1><p class="sub">Point the camera at an equipment QR label.</p>'+scanBlock('manualGo','Open equipment');
 }
-function startScan(){
+function startScan(){ensureJsQr().then(startScanNow).catch(()=>{const m=$('#scanMsg');if(m)m.textContent='The scanner could not load. Check your connection and try again.';});}
+function startScanNow(){
   const vid=$('#vid'),msg=$('#scanMsg');if(!vid)return;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='Live camera is not available here. Tap Take photo of QR label instead, or type the device ID.';$('#cam').style.display='none';return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='Live camera is not available here. Tap Take photo of QR label instead, or type the equipment code.';$('#cam').style.display='none';return;}
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}}).then(s=>{
     stream=s;scanning=true;vid.srcObject=s;vid.play();msg.textContent=typeof jsQR==='function'?'Looking for a QR code...':'Scanner did not load. Check your connection and reload the page.';
     const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
@@ -822,19 +684,17 @@ function startScan(){
         const im=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height,{inversionAttempts:'dontInvert'});
         if(r&&r.data){
           const assetRoute=assetRouteFromQr(r.data);
-          if(assetRoute&&!scanCb){stopScan();location.hash=assetRoute;return;}
-          const id=parseId(r.data);
-          if(id){if(scanCb){if(Date.now()-lastHit>2000){lastHit=Date.now();scanCb(id);}}else{stopScan();location.hash=deviceHash(id,parseQrMeta(r.data));return;}}
-          else msg.textContent='That code is not an equipment label.';
+          if(assetRoute){stopScan();location.hash=assetRoute;return;}
+          msg.textContent='That code is not an equipment label.';
         }
       }
       scanRaf=requestAnimationFrame(tick);
     };tick();
-  }).catch(()=>{msg.textContent='Live camera is blocked. Tap Take photo of QR label instead, or type the device ID.';$('#cam').style.display='none';});
+  }).catch(()=>{msg.textContent='Live camera is blocked. Tap Take photo of QR label instead, or type the equipment code.';$('#cam').style.display='none';});
 }
 function decodePhoto(file){
   const msg=$('#scanMsg');
-  if(typeof jsQR!=='function'){msg.textContent='Scanner did not load. Check your connection and reload the page.';return;}
+  if(typeof jsQR!=='function'){ensureJsQr().then(()=>decodePhoto(file)).catch(()=>{msg.textContent='The scanner could not load. Check your connection and try again.';});return;}
   msg.textContent='Reading photo...';
   const img=new Image(),url=URL.createObjectURL(file);
   img.onload=()=>{
@@ -846,24 +706,20 @@ function decodePhoto(file){
       cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
       const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0,cv.width,cv.height);
       const im=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height,{inversionAttempts:'attemptBoth'});
-      if(r&&r.data){const assetRoute=assetRouteFromQr(r.data);found=assetRoute?{assetRoute}:{id:parseId(r.data),meta:parseQrMeta(r.data)};}
+      if(r&&r.data){const assetRoute=assetRouteFromQr(r.data);if(assetRoute)found={assetRoute};}
     });
-    if(found&&found.assetRoute&&!scanCb){location.hash=found.assetRoute;}
-    else if(found&&found.id){if(scanCb){scanCb(found.id);msg.textContent='Looking for a QR code...';}else location.hash=deviceHash(found.id,found.meta);}
+    if(found&&found.assetRoute){location.hash=found.assetRoute;}
     else{msg.textContent='No QR code found. Move closer, keep the label flat and well lit, then try again.';}
   };
   img.onerror=()=>{msg.textContent='Could not open that photo. Try again.';};
   img.src=url;
 }
 function stopScan(){scanning=false;cancelAnimationFrame(scanRaf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
-function parseId(t){const m=String(t).match(/EQ-\d{4,}/i);return m?m[0].toUpperCase():null;}
-function parseQrMeta(t){const raw=String(t),q=raw.indexOf('?');if(q<0)return {};try{const p=new URLSearchParams(raw.slice(q+1));return {qrV:p.get('qrV')||'',qrDeptId:p.get('qrDeptId')||'',qrDept:p.get('qrDept')||''};}catch(e){return {};}}
 function assetRouteFromQr(t){
   const m=String(t).match(/#\/ar\/([0-9a-f-]{36})(?:\?([^#]*))?/i);
   if(!m||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m[1]))return null;
-  return '#/ar/'+m[1].toLowerCase()+(m[2]?'?'+m[2]:'');
+  return '#/asset/'+m[1].toLowerCase();
 }
-function deviceHash(id,meta){const p=new URLSearchParams();if(meta&&meta.qrDept)p.set('qrDept',meta.qrDept);if(meta&&meta.qrDeptId)p.set('qrDeptId',meta.qrDeptId);const suffix=p.toString();return '#/d/'+encodeURIComponent(id)+(suffix?'?'+suffix:'');}
 
 function viewMore(){
   return '<h1>Account</h1><p class="sub">Signed in as '+esc(session&&session.user.email)+'</p>'+
@@ -871,158 +727,19 @@ function viewMore(){
   '<div class="tag" style="--c:var(--brand)"><div class="n">Monthly report</div><div class="m">Uptime, faults, repair costs and generator fuel and maintenance, ready to print for management.</div><div class="btnrow"><a class="btn primary" href="#/report">Open monthly report</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Wards & departments</div><div class="m">Register and manage the hospital locations used when assigning equipment.</div><div class="btnrow"><a class="btn primary" href="#/locations">Open locations</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Hospital-wide asset register</div><div class="m">Browse the canonical register with database-side search, filters and pagination.</div><div class="btnrow"><a class="btn primary" href="#/assets">Open asset register</a></div></div>'+
-  '<div class="tag" style="--c:var(--brand)"><div class="n">Generators</div><div class="m">Separate generator records, refuelling, servicing and breakdown history.</div><div class="btnrow"><a class="btn primary" href="./generators.html">Open generators</a></div></div>'+
+  '<div class="tag" style="--c:var(--brand)"><div class="n">Generators</div><div class="m">Separate generator records, refuelling, servicing and breakdown history.</div><div class="btnrow"><a class="btn primary" href="#/generators">Open generators</a></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Handover pack</div><div class="m">One Excel file with all equipment, work orders, faults, generator records and the audit log, for the next engineer or your records.</div><div class="btnrow"><button class="btn" data-act="handover">Download handover pack</button></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Fault log for reports</div><div class="m">Spreadsheet of every equipment and generator fault with days down and cost.</div><div class="btnrow"><button class="btn" data-act="exportCsv">Download fault log (CSV)</button></div></div>'+
   '<div class="tag" style="--c:var(--brand)"><div class="n">Full backup</div><div class="m">All hospital data (equipment, work orders, generators, audit log) as one file. Does not include user accounts or photos. Keep a copy somewhere safe each month.</div><div class="btnrow"><button class="btn" data-act="exportJson">Download backup</button></div></div>'+
   '<div class="tag" style="--c:var(--retired)"><div class="n">Data</div><div class="m">'+(S.assetCounts?S.assetCounts.total+' equipment records':'Equipment records unavailable')+' · '+S.assetFaults.length+' open fault'+(S.assetFaults.length===1?'':'s')+' · '+S.generators.length+' generator'+(S.generators.length===1?'':'s')+'</div><div class="btnrow"><button class="btn" data-act="signout">Sign out</button></div></div></div>';
 }
 
-/* ---------- ward audit ---------- */
-let audit=null;
-try{audit=JSON.parse(localStorage.getItem('eq-audit')||'null');}catch(e){}
-function saveAudit(){try{if(audit)localStorage.setItem('eq-audit',JSON.stringify(audit));else localStorage.removeItem('eq-audit');}catch(e){}}
-function auditExpected(){return S.devices.filter(d=>!d.retired&&d.ward===audit.ward);}
-function auditListsHtml(){
-  const exp=auditExpected(),found=new Set(audit.found);
-  let h='<h2>On this ward <small>'+exp.filter(d=>found.has(d.id)).length+' of '+exp.length+' found</small></h2>';
-  h+=exp.length?'<div class="list">'+exp.map(d=>{const f=found.has(d.id);return '<button class="tag" style="--c:'+(f?'var(--ok)':'var(--retired)')+';text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer" data-act="auditToggle" data-id="'+esc(d.id)+'"><div class="t"><div><div class="n">'+esc(d.name)+'</div><div class="m">'+esc(d.id)+'</div></div><span class="pill '+(f?'ok':'off')+'">'+(f?'Found':'Not seen')+'</span></div></button>';}).join('')+'</div>':'<div class="empty">No devices are registered to this ward.</div>';
-  if(audit.extra.length)h+='<h2 style="margin-top:18px">Found here, registered elsewhere</h2><div class="list">'+audit.extra.map(id=>{const d=dev(id);return d?'<div class="tag" style="--c:var(--warn)"><div class="n">'+esc(d.name)+'</div><div class="m">'+esc(d.id)+' · registered to '+esc(d.ward)+'</div></div>':'';}).join('')+'</div>';
-  return h;
-}
-function auditMark(id){
-  if(!audit||audit.stage!=='scan')return;
-  const d=dev(id);
-  if(!d){toast('Unknown device '+id);return;}
-  if(d.retired){toast(d.name+' is retired');return;}
-  if(d.ward===audit.ward){
-    if(audit.found.indexOf(id)<0){audit.found.push(id);toast('Found: '+d.name);}else toast('Already ticked: '+d.name);
-  }else{
-    if(audit.extra.indexOf(id)<0)audit.extra.push(id);
-    toast(d.name+' is registered to '+d.ward);
-  }
-  saveAudit();const el=$('#auditLists');if(el)el.innerHTML=auditListsHtml();
-}
-function viewAudit(){
-  let h='<div class="top"><a class="back" href="#/more">‹ Account</a></div><h1>Ward audit</h1>';
-  if(!audit){
-    const wards=Array.from(new Set(S.devices.filter(d=>!d.retired).map(d=>d.ward))).sort();
-    h+='<p class="sub">Check that the equipment on paper matches the equipment on the ward.</p>';
-    if(!wards.length)return h+'<div class="empty">Add devices first.</div>';
-    h+='<label class="f">Ward to audit<select id="auditWard">'+wards.map(w=>'<option>'+esc(w)+'</option>').join('')+'</select></label><div class="btnrow"><button class="btn primary" data-act="auditStart">Start audit</button></div>';
-    h+='<div class="sec"><h2>Past audits</h2>';
-    h+=S.audits.length?'<div class="list">'+S.audits.slice(0,10).map(a=>'<div class="tag" style="--c:'+(a.missing.length?'var(--warn)':'var(--ok)')+'"><div class="t"><div class="n">'+esc(a.ward)+'</div><span class="pill '+(a.missing.length?'warn':'ok')+'">'+a.found+' of '+a.expected+' found</span></div><div class="m">'+fmt(a.date)+'</div>'+(a.missing.length?'<div class="d">Missing: '+a.missing.map(m=>esc(m.name)).join(', ')+'</div>':'')+(a.unexpected.length?'<div class="d muted">Extra here: '+a.unexpected.map(m=>esc(m.name)+' (from '+esc(m.from)+')').join(', ')+'</div>':'')+'</div>').join('')+'</div>':'<div class="empty">No audits saved yet.</div>';
-    return h+'</div>';
-  }
-  if(audit.stage==='summary'){
-    const exp=auditExpected(),found=new Set(audit.found),missing=exp.filter(d=>!found.has(d.id));
-    h+='<p class="sub">'+esc(audit.ward)+' · summary</p><div class="stats"><div class="stat"><b>'+exp.filter(d=>found.has(d.id)).length+' of '+exp.length+'</b><span>Found</span></div><div class="stat"><b>'+missing.length+'</b><span>Missing</span></div></div>';
-    h+='<div class="sec"><h2>Missing</h2>'+(missing.length?'<div class="list">'+missing.map(d=>'<div class="tag" style="--c:var(--bad)"><div class="n">'+esc(d.name)+'</div><div class="m">'+esc(d.id)+'</div></div>').join('')+'</div>':'<div class="empty">Nothing missing.</div>')+'</div>';
-    h+='<div class="sec"><h2>Found here, registered elsewhere</h2>'+(audit.extra.length?'<div class="list">'+audit.extra.map(id=>{const d=dev(id);return d?'<div class="tag" style="--c:var(--warn)"><div class="n">'+esc(d.name)+'</div><div class="m">'+esc(d.id)+' · registered to '+esc(d.ward)+'</div><div class="btnrow"><button class="btn" data-act="auditMove" data-id="'+esc(d.id)+'">Move to '+esc(audit.ward)+'</button></div></div>':'';}).join('')+'</div>':'<div class="empty">None.</div>')+'</div>';
-    h+='<div class="btnrow"><button class="btn" data-act="auditBack">Back to scanning</button><button class="btn primary" data-act="auditSave">Save audit</button></div>';
-    return h;
-  }
-  h+='<p class="sub">Auditing <b>'+esc(audit.ward)+'</b>. Scan each device, or tap it in the list.</p>'+scanBlock('auditManual','Tick device');
-  h+='<div class="sec" id="auditLists">'+auditListsHtml()+'</div>';
-  h+='<div class="btnrow"><button class="btn danger" data-act="auditCancel">Cancel audit</button><button class="btn primary" data-act="auditFinish">Finish audit</button></div>';
-  return h;
-}
-async function auditSave(){
-  const exp=auditExpected(),found=new Set(audit.found);
-  const row={ward:audit.ward,expected:exp.length,found:exp.filter(d=>found.has(d.id)).length,missing:exp.filter(d=>!found.has(d.id)).map(d=>({id:d.id,name:d.name})),unexpected:audit.extra.map(id=>{const d=dev(id);return {id:id,name:d?d.name:id,from:d?d.ward:''};})};
-  const r=await sb.from('audits').insert(row);
-  if(r.error){toast(r.error.message);return;}
-  audit=null;saveAudit();await loadAll();toast('Audit saved');render();
-}
 
 /* ---------- handover pack ---------- */
-function addDays(ds,n){return new Date((dayNum(ds)+Number(n))*864e5).toISOString().slice(0,10);}
 
 /* ---------- import devices ---------- */
 let importRows=[],importSkipped=[];
 const HMAP={name:['name','device','devicename','equipment','item'],category:['type','category','devicetype'],model:['model','makeandmodel','makemodel','make'],serial:['serial','serialnumber','serialno','sn'],ward:['ward','location','department','unit'],interval:['serviceinterval','serviceintervaldays','intervaldays','interval','servicedays','ppm','ppmdays','serviceschedule'],critical:['critical','criticalyesno','criticalyn','criticalequipment'],last:['lastserviced','lastserviceddate','lastservice','lastservicedate','lastppm'],warranty:['warranty','warrantyuntil','warrantyends','warrantyenddate','warrantyexpiry','warrantyend'],vendor:['vendor','supplier'],vendorPhone:['vendorphone','supplierphone','phone'],replacement:['replacementcost','replacementprice','purchaseprice','price']};
-function normH(h){return String(h).toLowerCase().replace(/[^a-z]/g,'');}
-function pickCol(row,key){for(const k of Object.keys(row)){if(HMAP[key].indexOf(normH(k))>=0)return row[k];}return '';}
-function toDateStr(v){
-  if(v===''||v==null)return null;
-  if(v instanceof Date&&!isNaN(v)){const d=new Date(v.getTime()+43200000);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
-  if(typeof v==='number'&&v>20000){const d=new Date(Math.round((v-25569)*864e5));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());}
-  const t=String(v).trim();let m;
-  if((m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)))return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
-  if((m=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/))){let y=+m[3];if(y<100)y+=2000;return y+'-'+pad(+m[2])+'-'+pad(+m[1]);}
-  return null;
-}
-function toInterval(v){
-  if(v===''||v==null)return 0;
-  if(typeof v==='number')return Math.max(0,Math.round(v));
-  const t=String(v).toLowerCase().trim();
-  if(/^\d+$/.test(t))return +t;
-  if(/month(ly)?$/.test(t)&&!/\d/.test(t))return 30;
-  if(/quarter|3 ?month/.test(t))return 90;
-  if(/6 ?month|half|bi-?annual|semi/.test(t))return 180;
-  if(/year|annual|12 ?month/.test(t))return 365;
-  if(/^1 ?month/.test(t))return 30;
-  return 0;
-}
-function parseSheet(rows){
-  importRows=[];importSkipped=[];
-  rows.forEach((r,i)=>{
-    const name=String(pickCol(r,'name')).trim(),ward=String(pickCol(r,'ward')).trim();
-    const n=i+2;
-    if(!name&&!ward&&!Object.values(r).some(v=>String(v).trim()))return;
-    if(!name){importSkipped.push('Row '+n+': no device name');return;}
-    if(!ward){importSkipped.push('Row '+n+': no ward or location for '+name);return;}
-    const w=pickCol(r,'warranty'),l=pickCol(r,'last');
-    importRows.push({name:name.slice(0,120),category:String(pickCol(r,'category')).trim()||null,model:String(pickCol(r,'model')).trim()||null,serial:String(pickCol(r,'serial')).trim()||null,ward:ward,ppm_days:toInterval(pickCol(r,'interval')),critical:/^(y|yes|true|1|critical)$/i.test(String(pickCol(r,'critical')).trim()),baseline:toDateStr(l),warranty_until:toDateStr(w),vendor:String(pickCol(r,'vendor')).trim()||null,vendor_phone:String(pickCol(r,'vendorPhone')).trim()||null,replacement_cost:(function(){const v=pickCol(r,'replacement');const n=Number(String(v).replace(/[^0-9.]/g,''));return v!==''&&n>0?n:null;})()});
-  });
-}
-function viewImport(){
-  let h='<div class="top"><a class="back" href="#/more">‹ Account</a></div><h1>Import devices</h1><p class="sub">Add many devices from an Excel or CSV file.</p>';
-  h+='<div class="note">1. Tap <b>Download template</b> and fill it in (or use your own list).<br>2. Keep one device per row. <b>Name</b> and <b>Ward</b> are required.<br>3. Choose the file below, check the preview, then tap Import.</div>';
-  h+='<div class="btnrow"><button class="btn" data-act="template">Download template</button><button class="btn primary" data-act="pickImport">Choose file</button></div><input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>';
-  h+='<div id="impOut"></div>';
-  return h;
-}
-function renderImportPreview(){
-  const out=$('#impOut');if(!out)return;
-  let h='<div class="sec"><h2>Preview <small>'+importRows.length+' ready</small></h2>';
-  if(importRows.length){
-    h+='<div class="tbl"><table><tr><th>Name</th><th>Ward</th><th>Service</th><th>Critical</th></tr>'+importRows.slice(0,8).map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.ward)+'</td><td>'+(r.ppm_days?intervalLabel(r.ppm_days):'-')+'</td><td>'+(r.critical?'Yes':'')+'</td></tr>').join('')+'</table></div>';
-    if(importRows.length>8)h+='<p class="small muted">and '+(importRows.length-8)+' more</p>';
-    h+='<div class="btnrow"><button class="btn primary" data-act="doImport">Import '+importRows.length+' device'+(importRows.length===1?'':'s')+'</button></div>';
-  }else h+='<div class="empty">No usable rows found. Check that your columns include Name and Ward.</div>';
-  if(importSkipped.length)h+='<div class="note" style="margin-top:12px"><b>'+importSkipped.length+' row'+(importSkipped.length===1?'':'s')+' skipped</b><br>'+importSkipped.slice(0,8).map(esc).join('<br>')+(importSkipped.length>8?'<br>and more':'')+'</div>';
-  h+='</div>';out.innerHTML=h;
-}
-function readImportFile(file){
-  if(typeof XLSX==='undefined'){toast('Import tool did not load. Check your connection and reload.');return;}
-  const rd=new FileReader();
-  rd.onload=()=>{
-    try{
-      const wb=XLSX.read(new Uint8Array(rd.result),{type:'array',cellDates:true});
-      const ws=wb.Sheets[wb.SheetNames[0]];
-      parseSheet(XLSX.utils.sheet_to_json(ws,{defval:'',raw:true}));
-      renderImportPreview();
-    }catch(e){toast('Could not read that file');}
-  };
-  rd.readAsArrayBuffer(file);
-}
-async function doImport(){
-  if(!importRows.length)return;
-  const btn=document.querySelector('[data-act="doImport"]');if(btn)btn.disabled=true;
-  let done=0;
-  for(let i=0;i<importRows.length;i+=100){
-    const r=await sb.from('devices').insert(importRows.slice(i,i+100));
-    if(r.error){toast('Import stopped: '+r.error.message);await loadAll();render();return;}
-    done+=Math.min(100,importRows.length-i);
-  }
-  importRows=[];importSkipped=[];
-  await loadAll();toast(done+' devices imported');location.hash='#/devices';render();
-}
-function downloadTemplate(){
-  const rows=[['Name','Type','Make and model','Serial number','Ward','Service interval (days)','Critical (yes/no)','Last serviced','Warranty ends','Vendor','Vendor phone','Replacement cost'],['Patient monitor','Patient monitor','Mindray BeneView T5','SN12345','ICU','180','yes','2026-06-15','2027-03-01','MedSupply Ltd','08012345678','1500000'],['Suction machine','Suction machine','','','Theatre','90','yes','','','','','']];
-  saveFile('device-import-template.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
-}
 
 /* ---------- monthly report ---------- */
 let reportMonth='';
@@ -1108,64 +825,7 @@ function viewLogin(){
 
 /* ---------- public report page ---------- */
 const QKEY='eq-report-queue';
-function getQueue(){try{return JSON.parse(localStorage.getItem(QKEY)||'[]');}catch(e){return [];}}
-function setQueue(q){try{localStorage.setItem(QKEY,JSON.stringify(q));}catch(e){}}
-function queueReport(p){const q=getQueue();q.push(p);setQueue(q);}
 let flushing=false;
-async function flushQueue(){
-  if(flushing)return;const q=getQueue();if(!q.length)return;flushing=true;
-  try{
-    const left=[];let sent=0;
-    for(const p of q){
-      const r=await sb.rpc('report_fault',p);
-      if(r.error){left.push(p);}else sent++;
-    }
-    setQueue(left);
-    if(sent)toast(sent+' saved report'+(sent===1?'':'s')+' sent');
-  }finally{flushing=false;}
-}
-window.addEventListener('online',flushQueue);
-async function renderPublic(id,qrMeta){
-  const app=$('#app');
-  app.innerHTML='<h1>Report a fault</h1><p class="sub">Loading device...</p>';
-  let r=await sb.rpc('get_device_public_v2',{p_id:id});
-  if(r.error)r=await sb.rpc('get_device_public',{p_id:id});
-  if(r.error){app.innerHTML='<h1>Report a fault</h1><div class="empty">Could not reach the server. Check your connection and scan again.</div>';return;}
-  const d=r.data&&r.data[0];
-  if(!d){app.innerHTML='<h1>Report a fault</h1><div class="empty">This device was not found, or it has been retired. Check the label and try again.</div>';return;}
-  const isOpen=!!d.fault_stage;
-  const staleByName=qrMeta&&qrMeta.qrDept&&String(qrMeta.qrDept).trim().toLowerCase()!==String(d.ward||'').trim().toLowerCase();
-  const staleById=qrMeta&&qrMeta.qrDeptId&&(!d.department_id||String(qrMeta.qrDeptId)!==String(d.department_id));
-  const staleQr=!!(staleByName||staleById);
-  app.innerHTML='<h1>Report a fault</h1>'+(staleQr?'<div class="fault"><b>QR label may be out of date.</b><p>The label identifies '+esc(qrMeta.qrDept||'a previous department')+', but the current register lists '+esc(d.ward)+'. '+(staleById?'The department ID also differs or could not be verified. ':'')+'Confirm the asset location and print a replacement label if it has been transferred.</p></div>':'')+'<div class="hero" style="--c:'+(isOpen?'var(--bad)':'var(--ok)')+';margin-top:12px"><div class="band"><span>'+(isOpen?'Fault reported':'Working')+'</span><span>'+esc(d.id)+'</span></div><div class="body"><h3 style="font-size:20px">'+esc(d.name)+'</h3><div class="id">'+esc(d.ward)+(d.critical?' · Critical equipment':'')+'</div></div></div>'+
-  (isOpen?'<div class="fault"><h3>Already being handled</h3><p>A fault on this device was reported on '+fmt(d.fault_since)+'. Current status: '+esc(d.fault_stage)+'. No need to report it again.</p></div>':
-  '<form id="pubForm"><label class="f">What is wrong?<textarea name="desc" required maxlength="1000" placeholder="e.g. Screen blank, alarm sounding, no power"></textarea></label>'+
-  '<label class="f">Priority<select name="priority"><option value="Normal">Normal</option><option value="Urgent">Urgent - patient care affected</option></select></label>'+
-  '<label class="f">Your name and ward<input name="reporter" maxlength="80" placeholder="e.g. Nurse Ada, ICU"></label>'+
-  '<label class="f">Photo (optional)<input name="photo" type="file" accept="image/*"></label>'+
-  '<div class="btnrow"><button class="btn primary">Send report</button></div></form>')+
-  (session?'<p class="sub" style="margin-top:18px"><a href="#/d/'+esc(d.id)+'" style="color:var(--brand);font-weight:600">Open full device record</a></p>':'');
-  const pf=$('#pubForm');if(!pf)return;
-  pf.addEventListener('submit',async e=>{
-    e.preventDefault();const f=e.target,btn=f.querySelector('.primary');btn.disabled=true;
-    const fd=new FormData(f);
-    const payload={p_id:d.id,p_desc:String(fd.get('desc')||''),p_priority:String(fd.get('priority')||'Normal'),p_reporter:String(fd.get('reporter')||'')};
-    const ph=fd.get('photo');
-    if(ph&&ph.size&&navigator.onLine!==false){const pp=await uploadPhoto(ph);if(pp)payload.p_photo=pp;else toast('Photo could not be uploaded. Sending without it.');}
-    const res=await sb.rpc('report_fault',payload);
-    btn.disabled=false;
-    if(res.error){
-      if(!payload.p_desc.trim()){toast('Describe what is wrong first');return;}
-      delete payload.p_photo;queueReport(payload);
-      $('#app').innerHTML='<h1>Saved on this phone</h1><div class="empty" style="margin-top:14px">No network right now. Your report is saved and will be sent automatically when you are back online. Keep this page open, or open it again later. Photos are not saved while offline.</div>';
-      return;
-    }
-    const msgs={ok:['Fault reported','The biomedical engineering unit will see it on their dashboard.'],duplicate:['Already reported','This device already has a fault waiting for repair. No need to report it again.'],invalid:['Description needed','Describe what is wrong and send again.'],not_found:['Device not found','Check the label and try again.']};
-    const m=msgs[res.data]||['Something went wrong','Please try again.'];
-    if(res.data==='invalid'||!msgs[res.data]){toast(m[1]);return;}
-    $('#app').innerHTML='<h1>'+m[0]+'</h1><div class="empty" style="margin-top:14px">'+m[1]+'<div class="btnrow"><button class="btn" data-act="again" data-id="'+esc(d.id)+'">Report another problem</button></div></div>';
-  });
-}
 
 async function renderPublicAsset(id,qrMeta){
   const app=$('#app');
@@ -1293,7 +953,6 @@ function moduleGate(){
   if(!appRole)return '<div class="empty" style="margin-top:14px"><b>Your hospital role has not been assigned.</b><p>Ask the application administrator to assign your account an admin, biomedical or viewer role in Supabase.</p></div>';
   return '';
 }
-function locationByName(name){return S.locations.find(x=>x.name===name);}
 function viewLocations(){
   let h='<div class="top"><a class="back" href="#/more">‹ Account</a>'+(canManageHospital()?'<button class="btn primary" data-act="addLocation">Add location</button>':'')+'</div><h1>Wards & departments</h1><p class="sub">Hospital locations used to organise equipment and audits.</p>';
   const gate=moduleGate();if(gate)return h+gate;
@@ -1377,10 +1036,10 @@ function generatorLogForm(g,kind){
       async fd=>{const q=sb.from('generator_faults').insert({generator_id:g.id,reported_at:new Date(fd.date).toISOString(),description:fd.description,priority:fd.priority,reported_by:fd.by||session.user.email});if(await run(q,'Generator breakdown reported'))closeSheet();});
   }
 }
-function generatorFaultUpdateForm(f){
+function generatorFaultUpdateForm(f,fix){
   if(!canManageHospital()){toast('Your role cannot update generator breakdowns');return;}
   sheet('Update generator breakdown',
-    field('Status','status',{value:f.status,options:[['Reported','Reported'],['In repair','In repair'],['Awaiting parts','Awaiting parts'],['Resolved','Resolved']]})+
+    field('Status','status',{value:fix?'Resolved':f.status,options:[['Reported','Reported'],['In repair','In repair'],['Awaiting parts','Awaiting parts'],['Resolved','Resolved (fixed)']]})+
     field('Date resolved','resolvedAt',{type:'date',value:f.resolvedAt||today()})+
     field('Action taken','action',{area:true,value:f.action||''})+
     '<div class="two">'+field('Repaired by','by',{value:f.repairedBy||''})+field('Repair cost (₦)','cost',{type:'number',value:f.cost})+'</div>',
@@ -1438,7 +1097,7 @@ function generatorMaintenanceBaselineForm(g){
 }
 function viewGenerator(id){
   const g=generatorById(id);
-  let h='<div class="top"><a class="back" href="./generators.html">‹ Generators</a>'+(g&&canManageHospital()?'<button class="btn" data-act="editGenerator" data-id="'+g.id+'">Edit</button>':'')+'</div>';
+  let h='<div class="top"><a class="back" href="#/generators">‹ Generators</a>'+(g&&canManageHospital()?'<button class="btn" data-act="editGenerator" data-id="'+g.id+'">Edit</button>':'')+'</div>';
   const gate=moduleGate();if(gate)return h+gate;
   if(!g)return h+'<div class="empty">Generator not found.</div>';
   const fuel=S.generatorFuelLogs.filter(x=>x.generatorId===g.id),services=S.generatorMaintenance.filter(x=>x.generatorId===g.id),faults=S.generatorFaults.filter(x=>x.generatorId===g.id);
@@ -1459,31 +1118,25 @@ function viewGenerator(id){
 
 /* ---------- router ---------- */
 function render(){
-  stopScan();scanCb=null;
+  stopScan();
   const raw=location.hash.slice(1)||'/';
   const qi=raw.indexOf('?');const path=qi>=0?raw.slice(0,qi):raw;
   const q={};if(qi>=0)new URLSearchParams(raw.slice(qi+1)).forEach((v,k)=>{q[k]=v;});
   const p=path.split('/').filter(Boolean);
   const navEl=$('nav.bar');
-  if(p[0]==='r'){navEl.style.display='none';renderPublic(decodeURIComponent(p[1]||'').toUpperCase(),q);return;}
   if(p[0]==='ar'){navEl.style.display='none';renderPublicAsset(decodeURIComponent(p[1]||''),q);return;}
   if(!session){navEl.style.display='none';$('#app').innerHTML=viewLogin();bindLogin();return;}
   navEl.style.display='';
   if(!loaded){$('#app').innerHTML='<h1>Loading...</h1>';return;}
   let h,nav='today';
   switch(p[0]){
-    case 'devices':nav='devices';h=viewDevices(q);break;
     case 'assets':nav='devices';h=viewAssets();break;
     case 'asset':nav='devices';h=viewAssetDetail(decodeURIComponent(p[1]||''));break;
     case 'asset-label':nav='devices';h=viewAssetLabel(decodeURIComponent(p[1]||''));break;
-    case 'd':nav='devices';h=viewDevice(decodeURIComponent(p[1]||''),q);break;
-    case 'label':nav='devices';h=viewLabel(decodeURIComponent(p[1]||''));break;
-    case 'labels':nav='devices';h=viewLabels();break;
     case 'scan':nav='scan';h=viewScan();break;
+    case 'faults':nav='faults';h=viewFaults();break;
     case 'more':nav='more';h=viewMore();break;
     case 'report':nav='more';h=viewReport();break;
-    case 'import':nav='more';h=viewImport();break;
-    case 'audit':nav='more';h=viewAudit();break;
     case 'locations':nav='more';h=viewLocations();break;
     case 'generators':nav='generators';h=viewGenerators();break;
     case 'generator':nav='generators';h=viewGenerator(decodeURIComponent(p[1]||''));break;
@@ -1491,10 +1144,9 @@ function render(){
   }
   $('#app').innerHTML=h;
   document.querySelectorAll('nav.bar a').forEach(a=>{if(a.dataset.nav===nav)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-  if(p[0]==='scan'||(p[0]==='audit'&&audit&&audit.stage==='scan')){if(p[0]==='audit')scanCb=auditMark;startScan();const sh=$('#shot');if(sh)sh.addEventListener('change',e=>{const f=e.target.files[0];if(f)decodePhoto(f);e.target.value='';});}
-  const imf=$('#impFile');if(imf)imf.addEventListener('change',e=>{const f=e.target.files[0];if(f)readImportFile(f);});
+  const nb=$('#faultBadge');if(nb){const n=openFaultCount();nb.textContent=n>99?'99+':String(n);nb.hidden=!n;}
+  if(p[0]==='scan'){startScan();const sh=$('#shot');if(sh)sh.addEventListener('change',e=>{const f=e.target.files[0];if(f)decodePhoto(f);e.target.value='';});}
   const rm=$('#rm');if(rm)rm.addEventListener('change',e=>{if(e.target.value){reportMonth=e.target.value;reportData.error='';render();}});
-  const qEl=$('#q');if(qEl)qEl.addEventListener('input',e=>{devQuery=e.target.value;const pos=e.target.selectionStart;render();const n=$('#q');if(n){n.focus();n.setSelectionRange(pos,pos);}});
   const assetStatus=$('#assetStatus'),assetDepartment=$('#assetDepartment'),assetCategory=$('#assetCategory'),assetPageSize=$('#assetPageSize');
   [assetStatus,assetDepartment,assetCategory,assetPageSize].forEach(el=>{if(el)el.addEventListener('change',()=>{if(el===assetStatus)assetRegister.status=el.value;else if(el===assetDepartment)assetRegister.department=el.value;else if(el===assetCategory)assetRegister.category=el.value;else assetRegister.pageSize=Number(el.value);assetRegister.page=0;assetRegister.ready=false;render();});});
 }
@@ -1515,7 +1167,6 @@ document.addEventListener('click',async e=>{
   const a=t.dataset.act,id=t.dataset.id;
   switch(a){
     case 'closeSheet':closeSheet();break;
-    case 'addDevice':deviceForm();break;
     case 'addLocation':locationForm();break;
     case 'editLocation':locationForm(S.locations.find(x=>x.id===id));break;
     case 'deactivateLocation':if(confirm('Deactivate this location? Existing equipment records will be preserved.'))await run(sb.from('hospital_locations').update({active:false,updated_at:new Date().toISOString()}).eq('id',id),'Location deactivated');break;
@@ -1527,7 +1178,6 @@ document.addEventListener('click',async e=>{
     case 'maintenanceBaseline':{const g=generatorById(id);if(g)generatorMaintenanceBaselineForm(g);break;}
     case 'generatorFault':{const g=generatorById(id);if(g)generatorLogForm(g,'fault');break;}
     case 'updateGeneratorFault':{const f=S.generatorFaults.find(x=>x.id===id);if(f)generatorFaultUpdateForm(f);break;}
-    case 'filter':devFilter=t.dataset.v;render();break;
     case 'refresh':if(await loadAll()){render();toast('Up to date');}break;
     case 'assetRetry':assetRegister.ready=false;assetRegister.error='';render();break;
     case 'viewAsset':location.hash='#/asset/'+encodeURIComponent(id);break;
@@ -1542,51 +1192,31 @@ document.addEventListener('click',async e=>{
     case 'assetSearch':assetRegister.search=$('#assetSearch').value.trim();assetRegister.page=0;assetRegister.ready=false;render();break;
     case 'assetPrev':assetRegister.page=Math.max(0,assetRegister.page-1);assetRegister.ready=false;render();break;
     case 'assetNext':assetRegister.page++;assetRegister.ready=false;render();break;
-    case 'edit':deviceForm(dev(id));break;
-    case 'report':faultForm(dev(id));break;
-    case 'service':serviceForm(dev(id));break;
-    case 'stage':stageForm(S.faults.find(f=>f.id===id));break;
-    case 'resolve':resolveForm(S.faults.find(f=>f.id===id));break;
-    case 'retire':{const d=dev(id);await run(sb.from('devices').update({retired:!d.retired}).eq('id',id),d.retired?'Back in use':'Device retired');break;}
     case 'delete':toast('Permanent deletion is disabled. Retire the asset to preserve its history.');break;
     case 'print':try{window.print();}catch(x){toast('Printing is not available here. Take a screenshot instead.');}break;
-    case 'pickReport':{
-      const act=S.devices.filter(d=>!d.retired);
-      if(!act.length){toast('Add a device first');break;}
-      sheet('Which device?','<label class="f">Device<select name="id">'+act.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.id)+' · '+esc(d.name)+' · '+esc(d.ward)+'</option>').join('')+'</select></label>',fd=>{closeSheet();faultForm(dev(fd.id));},'Next');break;}
     case 'shot':$('#shot').click();break;
-    case 'photo':showPhoto(t.dataset.path);break;
     case 'handover':await exportHandover();break;
-    case 'auditStart':audit={ward:$('#auditWard').value,found:[],extra:[],stage:'scan'};saveAudit();render();break;
-    case 'auditToggle':{const i=audit.found.indexOf(id);if(i>=0)audit.found.splice(i,1);else audit.found.push(id);saveAudit();const el=$('#auditLists');if(el)el.innerHTML=auditListsHtml();break;}
-    case 'auditFinish':audit.stage='summary';saveAudit();render();break;
-    case 'auditBack':audit.stage='scan';saveAudit();render();break;
-    case 'auditCancel':if(confirm('Cancel this audit? Nothing will be saved.')){audit=null;saveAudit();render();}break;
-    case 'auditSave':await auditSave();break;
-    case 'auditMove':{if(await run(sb.from('devices').update({ward:audit.ward}).eq('id',id),'Moved to '+audit.ward)){audit.extra=audit.extra.filter(x=>x!==id);if(audit.found.indexOf(id)<0)audit.found.push(id);saveAudit();render();}break;}
-    case 'template':downloadTemplate();break;
-    case 'pickImport':$('#impFile').click();break;
-    case 'doImport':doImport();break;
-    case 'manualGo':{const pid=parseId(($('#manual').value||'').trim());if(pid)location.hash='#/d/'+pid;else toast('Enter an ID like EQ-0001');break;}
-    case 'auditManual':{const pid=parseId(($('#manual').value||'').trim());if(pid){auditMark(pid);$('#manual').value='';}else toast('Enter an ID like EQ-0001');break;}
+    case 'manualGo':{const code=($('#manual').value||'').trim().toUpperCase();if(!code){toast('Enter an equipment code like CH-000001');break;}const r=await sb.from('assets').select('id').eq('asset_code',code).maybeSingle();if(r.error||!r.data){toast('No equipment found with that code');break;}location.hash='#/asset/'+r.data.id;break;}
+    case 'faultTab':faultFilter=t.dataset.v;render();break;
+    case 'faultUpdate':{let f=S.assetFaults.concat(S.assetFaultsFixed).find(x=>x.id===id);if(!f){const w=assetDetail.workOrders.find(x=>x.id===id);if(w&&assetDetail.data)f={id:w.id,assetId:w.asset_id,name:assetDetail.data.name,desc:w.description,reporter:w.reporter_name||'',reportedAt:w.reported_at,status:w.status,completedAt:w.completed_at||'',action:w.action_taken||'',by:w.performed_by||'',parts:w.parts_used||'',cost:w.cost_ngn==null?'':w.cost_ngn};}if(f)assetFaultUpdateForm(f,t.dataset.fix==='1');break;}
+    case 'genFaultFix':{const f=S.generatorFaults.find(x=>x.id===id);if(f)generatorFaultUpdateForm(f,t.dataset.fix==='1');break;}
     case 'exportJson':await exportBackup();break;
     case 'retryReport':reportData={month:'',ready:false,loading:false,error:'',at:0};render();break;
     case 'exportCsv':await exportCsv();break;
     case 'signout':await sb.auth.signOut();break;
-    case 'again':location.hash='#/r/'+id;renderPublic(id);break;
   }
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeSheet();
-  if(e.key==='Enter'&&e.target.id==='manual'){e.preventDefault();const pid=parseId(e.target.value);if(!pid)toast('Enter an ID like EQ-0001');else if(scanCb){scanCb(pid);e.target.value='';}else location.hash='#/d/'+pid;}
+  if(e.key==='Enter'&&e.target.id==='manual'){e.preventDefault();const b=document.querySelector('[data-act=manualGo]');if(b)b.click();}
 });
 window.addEventListener('hashchange',()=>{closeSheet();render();window.scrollTo(0,0);});
 
 /* ---------- boot ---------- */
 sb.auth.onAuthStateChange(async (ev,s)=>{
   const was=!!session;session=s;
-  if(session&&!was){assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};await loadAll();render();}
-  else if(!session&&was){S={devices:[],faults:[],services:[],audits:[],locations:[],generators:[],generatorFuelLogs:[],generatorMaintenance:[],generatorFaults:[],generatorSchedules:[],assetFaults:[],assetFaultsError:'',assetCounts:null,assetRecent:[]};assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};appRole=null;modulesReady=false;loaded=false;render();}
+  if(session&&!was){assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};if(loadCache()){loaded=true;render();}await loadAll();render();}
+  else if(!session&&was){S=freshState();clearCache();assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};appRole=null;modulesReady=false;loaded=false;render();}
 });
 /* ---------- safe app updates ---------- */
 let updateRegistration=null,updateRefreshRequested=false,updateCheckTimer=null;
@@ -1634,21 +1264,20 @@ if('serviceWorker' in navigator){
   const r=await sb.auth.getSession();session=r.data&&r.data.session;
   if(session)await loadAll();
   render();
-  flushQueue();
 })();
 function autoRefresh(){
   if(!session||document.hidden||!$('#sheet').hidden)return;
-  const h=location.hash;if(h.indexOf('#/r/')===0||h.indexOf('#/ar/')===0||h.indexOf('#/scan')===0||h.indexOf('#/import')===0||h.indexOf('#/audit')===0)return;
+  const h=location.hash;if(h.indexOf('#/ar/')===0||h.indexOf('#/scan')===0)return;
   const ae=document.activeElement;if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
-  const before=new Set(S.faults.filter(f=>!f.resolvedAt).map(f=>f.id));
+  const before=new Set(S.assetFaults.map(f=>f.id));
   loadAll().then(ok=>{
     if(!ok||!dataChanged)return;
-    const fresh=S.faults.some(f=>!f.resolvedAt&&!before.has(f.id));
+    const fresh=S.assetFaults.some(f=>!before.has(f.id));
     render();
     if(fresh)toast('New fault reported');
   });
 }
-setInterval(autoRefresh,15000);
+setInterval(autoRefresh,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh();});
 window.addEventListener('focus',autoRefresh);
 })();
