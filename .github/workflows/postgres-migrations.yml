@@ -88,7 +88,7 @@ jobs:
               raise exception 'Required QR/transfer RPC is missing';
             end if;
             select count(*) into v_count from public.departments;
-            if v_count <> 9 then raise exception 'Expected 9 departments including Biomedical Engineering, found %', v_count; end if;
+            if v_count <> 13 then raise exception 'Expected 13 departments including Biomedical Engineering, found %', v_count; end if;
             select id into v_hospital from public.hospitals where slug = 'central-hospital';
             select id into v_department from public.departments
               where hospital_id = v_hospital and name = 'Maternity Ward';
