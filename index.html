@@ -313,7 +313,8 @@ function saveCache(){try{localStorage.setItem(CACHE_KEY,JSON.stringify({u:sessio
 function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(!c||!session||c.u!==session.user.id||Date.now()-c.at>7*864e5)return false;Object.assign(S,c.S);appRole=c.role;modulesReady=!!c.mr;return true;}catch(e){return false;}}
 function clearCache(){try{localStorage.removeItem(CACHE_KEY);}catch(e){}}
 let session=null,loaded=false,loading=false,lastSig='',dataChanged=false;
-let appRole=null,modulesReady=false,modulesError='';
+let appRole=null,modulesReady=false,modulesError='',loadFailed=false;
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 let assetRegister={rows:[],total:0,page:0,pageSize:25,search:'',status:'all',department:'all',category:'all',departments:[],categories:[],ready:false,loading:false,error:''};
 let assetDetail={id:'',loading:false,data:null,department:'',location:'',workOrders:[],error:''};
 const canManageHospital=()=>appRole==='admin'||appRole==='biomedical';
@@ -327,7 +328,7 @@ async function loadAll(){
   loading=true;
   try{
     const since=new Date(Date.now()-30*864e5).toISOString();
-    const [loc,gen,fuel,gm,gf,gs,role,wo,deps,cT,cS,cD,rc]=await Promise.all([
+    const [loc,gen,fuel,gm,gf,gs,role,wo,deps,cT,cS,cD,rc]=await withTimeout(Promise.all([
       sb.from('hospital_locations').select('*').order('name'),
       sb.from('generators').select('*').order('asset_code'),
       sb.from('generator_fuel_logs').select('*').order('refuelled_at',{ascending:false}).limit(500),
@@ -341,7 +342,8 @@ async function loadAll(){
       sb.from('assets').select('id',{count:'exact',head:true}).eq('operational_status','in_service'),
       sb.from('assets').select('id',{count:'exact',head:true}).in('operational_status',['under_maintenance','out_of_service']),
       sb.from('assets').select('id,asset_code,name,critical,department_id,operational_status,created_at').neq('operational_status','retired').order('created_at',{ascending:false}).limit(5)
-    ]);
+    ]),15000);
+    loadFailed=false;
     modulesReady=!(loc.error||gen.error||fuel.error||gm.error||gf.error||gs.error||role.error);
     modulesError=modulesReady?'':(loc.error||gen.error||fuel.error||gm.error||gf.error||gs.error||role.error||{}).message||'Hospital modules database migration is not installed.';
     S.locations=loc.error?[]:(loc.data||[]).map(x=>({id:x.id,departmentId:x.department_id||'',name:x.name,type:x.location_type,active:x.active,notes:x.notes||''}));
@@ -370,7 +372,7 @@ async function loadAll(){
     const sig=JSON.stringify([S.locations,S.generators,S.generatorFuelLogs,S.generatorMaintenance,S.generatorFaults,S.generatorSchedules,S.assetFaults,S.assetFaultsFixed,S.assetFaultsError,S.assetCounts,S.assetRecent,appRole]);dataChanged=sig!==lastSig;lastSig=sig;
     loaded=true;saveCache();
     return true;
-  }catch(e){toast('Could not reach the server. Check your connection.');return false;}
+  }catch(e){loadFailed=true;toast('Could not reach the server. Check your connection.');try{render();}catch(_){}return false;}
   finally{loading=false;}
 }
 async function run(q,okMsg){
@@ -1029,6 +1031,7 @@ async function exportCsv(){
 
 /* ---------- Central Hospital: locations and generator infrastructure ---------- */
 function moduleGate(){
+  if(!modulesReady&&loadFailed)return '<div class="empty" style="margin-top:14px"><b>Can\'t reach the server.</b><p>Check your connection, then try again.</p><button class="btn primary" data-act="refresh">Try again</button></div>';
   if(!modulesReady)return '<div class="empty" style="margin-top:14px"><b>Hospital modules are not connected yet.</b><p>'+esc(modulesError||'Apply the Central Hospital database migration in Supabase, then refresh.')+'</p></div>';
   if(!appRole)return '<div class="empty" style="margin-top:14px"><b>Your hospital role has not been assigned.</b><p>Ask the application administrator to assign your account an admin, biomedical or viewer role in Supabase.</p></div>';
   return '';
