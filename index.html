@@ -901,8 +901,10 @@ function viewReport(){
 }
 
 /* ---------- login ---------- */
+let signupMode=false,loginNote='';
 function viewLogin(){
-  return '<h1>Equipment Tracker</h1><p class="sub">Sign in to manage devices and faults.</p><form id="loginForm"><label class="f">Email<input name="email" type="email" autocomplete="username" required></label><label class="f">Password<input name="password" type="password" autocomplete="current-password" required></label><div id="loginErr" class="note" style="display:none;color:var(--bad)"></div><div class="btnrow"><button class="btn primary">Sign in</button></div></form><div class="note">Reporting a fault? You do not need to sign in. Scan the QR label on the device.</div>';
+  const su=signupMode;
+  return '<h1>Equipment Tracker</h1><p class="sub">'+(su?'Create an account with your member code.':'Sign in to manage devices and faults.')+'</p>'+(loginNote?'<div class="note" style="color:var(--ok)">'+esc(loginNote)+'</div>':'')+'<form id="loginForm"><label class="f">Email<input name="email" type="email" autocomplete="username" required></label><label class="f">Password<input name="password" type="password" autocomplete="'+(su?'new-password':'current-password')+'" '+(su?'minlength="8" ':'')+'required></label>'+(su?'<label class="f">Member code<input name="member_code" type="text" autocomplete="off" autocapitalize="characters" required></label>':'')+'<div id="loginErr" class="note" style="display:none;color:var(--bad)"></div><div class="btnrow"><button class="btn primary">'+(su?'Create account':'Sign in')+'</button><button type="button" class="btn" data-act="toggleSignup">'+(su?'I already have an account':'Create account')+'</button></div></form><div class="note">Reporting a fault? You do not need to sign in. Scan the QR label on the device.</div>';
 }
 
 /* ---------- public report page ---------- */
@@ -1238,6 +1240,14 @@ function bindLogin(){
   f.addEventListener('submit',async e=>{
     e.preventDefault();const btn=f.querySelector('.primary'),err=$('#loginErr');btn.disabled=true;err.style.display='none';
     const fd=new FormData(f);
+    if(signupMode){
+      const sr=await sb.auth.signUp({email:String(fd.get('email')).trim(),password:String(fd.get('password')),options:{data:{member_code:String(fd.get('member_code')||'').trim()}}});
+      btn.disabled=false;
+      if(sr.error){err.textContent=/database error|member code/i.test(sr.error.message||'')?'That member code is not valid.':(sr.error.message||'Could not create the account.');err.style.display='block';return;}
+      if(sr.data&&sr.data.session)return;
+      signupMode=false;loginNote='Account created. Confirm the email we sent you, then sign in.';
+      render();return;
+    }
     const r=await sb.auth.signInWithPassword({email:String(fd.get('email')).trim(),password:String(fd.get('password'))});
     btn.disabled=false;
     if(r.error){err.textContent='Wrong email or password, or no connection.';err.style.display='block';}
@@ -1250,6 +1260,7 @@ document.addEventListener('click',async e=>{
   const a=t.dataset.act,id=t.dataset.id;
   switch(a){
     case 'closeSheet':closeSheet();break;
+    case 'toggleSignup':signupMode=!signupMode;loginNote='';render();break;
     case 'addLocation':locationForm();break;
     case 'editLocation':locationForm(S.locations.find(x=>x.id===id));break;
     case 'deactivateLocation':if(confirm('Deactivate this location? Existing equipment records will be preserved.'))await run(sb.from('hospital_locations').update({active:false,updated_at:new Date().toISOString()}).eq('id',id),'Location deactivated');break;
